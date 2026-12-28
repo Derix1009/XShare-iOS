@@ -123,8 +123,7 @@ jobs:
           mkdir -p "$OUT_DIR"
           if [ -f "iOS/Makefile" ]; then cd iOS; fi
           python3 -c 'import plistlib; p="Resources/Info.plist"; d=plistlib.load(open(p,"rb")); d["CFBundleShortVersionString"]="1.0.0-arm7"; plistlib.dump(d,open(p,"wb"),fmt=plistlib.FMT_XML)'
-          printf '#include <stddef.h>\nvoid *memset(void *b, int c, size_t len) {\n  volatile unsigned char *p = (volatile unsigned char *)b;\n  unsigned char v = (unsigned char)c;\n  while (len--) *p++ = v;\n  return b;\n}\n' > XSCompat.c
-          make clean
+          printf '#include <stddef.h>\nvoid *memset(void *b,int c,size_t l){volatile unsigned char *p=(volatile unsigned char *)b;unsigned char v=(unsigned char)c;while(l--)*p++=v;return b;}\nvoid *memcpy(void *d,const void *s,size_t n){volatile unsigned char *a=(volatile unsigned char *)d;const volatile unsigned char *b=(const volatile unsigned char *)s;while(n--)*a++=*b++;return d;}\nvoid *memmove(void *d,const void *s,size_t n){volatile unsigned char *a=(volatile unsigned char *)d;const volatile unsigned char *b=(const volatile unsigned char *)s;if(a<b){while(n--)*a++=*b++;}else if(a>b){a+=n;b+=n;while(n--)*--a=*--b;}return d;}\nint memcmp(const void *s1,const void *s2,size_t n){const unsigned char *a=(const unsigned char *)s1,*b=(const unsigned char *)s2;while(n--){if(*a!=*b)return *a-*b;a++;b++;}return 0;}\nvoid bzero(void *s,size_t n){memset(s,0,n);}\n' > XSCompat.c
           make package PROFILE=legacy FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
           rm -f XSCompat.c
           mv packages/*.ipa "$OUT_DIR/XShare-Legacy-iOS5-10-armv7.ipa"
