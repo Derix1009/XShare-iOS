@@ -1,0 +1,52 @@
+name: Build XShare iOS (Theos)
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies & Theos
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip curl git make perl python3 xz-utils libtinfo6
+          export THEOS="$HOME/theos"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+
+          git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
+
+          ARCH=$(uname -m)
+          curl -sL "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-${ARCH}.tar.xz" | tar -xJf - -C "$THEOS/toolchain/"
+
+          "$THEOS/bin/install-sdk" iPhoneOS10.3
+          "$THEOS/bin/install-sdk" iPhoneOS16.5
+
+      - name: Build Legacy IPA (iOS 5-10, armv7)
+        run: |
+          OUT_DIR="$GITHUB_WORKSPACE/out-ios"
+          mkdir -p "$OUT_DIR"
+          if [ -f "iOS/Makefile" ]; then cd iOS; fi
+          make clean
+          make package PROFILE=legacy FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
+          mv packages/*.ipa "$OUT_DIR/XShare-Legacy-iOS5-10-armv7.ipa"
+
+      - name: Build Modern IPA (iOS 11-27, arm64)
+        run: |
+          OUT_DIR="$GITHUB_WORKSPACE/out-ios"
+          mkdir -p "$OUT_DIR"
+          if [ -f "iOS/Makefile" ]; then cd iOS; fi
+          make clean
+          make package PROFILE=modern FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
+          mv packages/*.ipa "$OUT_DIR/XShare-Modern-iOS11-27-arm64.ipa"
+
+      - name: Upload iOS IPAs
+        uses: actions/upload-artifact@v4
+        with:
+          name: XShare-iOS-IPAs
+          path: out-ios/*.ipa
