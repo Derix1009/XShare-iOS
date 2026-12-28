@@ -39,6 +39,63 @@ jobs:
             "$THEOS/toolchain/linux/iphone/bin/clang" -target armv7-apple-ios5.0 -marm -c /tmp/crt1.s -o "$THEOS/sdks/iPhoneOS9.3.sdk/usr/lib/crt1.3.1.o"
           fi
 
+      - name: Prepare Resources & Info.plist
+        run: |
+          if [ -f "iOS/Makefile" ]; then cd iOS; fi
+          python3 -c '
+          import os, shutil, plistlib
+          os.makedirs("Resources", exist_ok=True)
+          if os.path.exists("Info.plist") and not os.path.exists("Resources/Info.plist"):
+              shutil.copy2("Info.plist", "Resources/Info.plist")
+          if os.path.exists("xshare_logo.png") and not os.path.exists("Resources/xshare_logo.png"):
+              shutil.copy2("xshare_logo.png", "Resources/xshare_logo.png")
+          if os.path.exists("Resources/xshare_logo.png"):
+              shutil.copy2("Resources/xshare_logo.png", "Resources/Icon.png")
+              shutil.copy2("Resources/xshare_logo.png", "Resources/Icon@2x.png")
+          open("Resources/PkgInfo", "wb").write(b"APPL????")
+          p = "Resources/Info.plist"
+          if os.path.exists(p):
+              with open(p, "rb") as f:
+                  d = plistlib.load(f)
+          else:
+              d = {
+                  "CFBundleDevelopmentRegion": "en",
+                  "CFBundleDisplayName": "XShare",
+                  "CFBundleExecutable": "XShare",
+                  "CFBundleIdentifier": "com.derix.xshare",
+                  "CFBundleInfoDictionaryVersion": "6.0",
+                  "CFBundleName": "XShare",
+                  "CFBundlePackageType": "APPL",
+                  "CFBundleShortVersionString": "1.1.0",
+                  "CFBundleVersion": "1",
+                  "LSRequiresIPhoneOS": True,
+                  "MinimumOSVersion": "5.0",
+                  "UIDeviceFamily": [1, 2],
+                  "UILaunchScreen": {},
+                  "UISupportedInterfaceOrientations": [
+                      "UIInterfaceOrientationPortrait",
+                      "UIInterfaceOrientationLandscapeLeft",
+                      "UIInterfaceOrientationLandscapeRight",
+                  ],
+                  "UIFileSharingEnabled": True,
+                  "LSSupportsOpeningDocumentsInPlace": True,
+                  "NSAppTransportSecurity": {
+                      "NSAllowsArbitraryLoads": True,
+                      "NSAllowsLocalNetworking": True,
+                  },
+                  "NSLocalNetworkUsageDescription": "XShare uses local Wi-Fi for device discovery, chat and file transfer.",
+                  "NSBonjourServices": ["_xshare._tcp"],
+                  "NSCameraUsageDescription": "Camera is used to scan XShare QR codes.",
+                  "NSPhotoLibraryUsageDescription": "Photo library access is used to send photos and videos.",
+              }
+          if os.path.exists("Resources/Icon.png"):
+              d["CFBundleIconFile"] = "Icon.png"
+              d["CFBundleIconFiles"] = ["Icon.png", "Icon@2x.png"]
+          with open(p, "wb") as f:
+              plistlib.dump(d, f, fmt=plistlib.FMT_XML)
+          print("Prepared Resources:", os.listdir("Resources"))
+          '
+
       - name: Build Legacy IPA (iOS 5-10, armv7)
         run: |
           OUT_DIR="$GITHUB_WORKSPACE/out-ios"
@@ -49,6 +106,7 @@ jobs:
           make package PROFILE=legacy FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
           rm -f XSCompat.c
           mv packages/*.ipa "$OUT_DIR/XShare-Legacy-iOS5-10-armv7.ipa"
+          unzip -l "$OUT_DIR/XShare-Legacy-iOS5-10-armv7.ipa"
 
       - name: Build Modern IPA (iOS 11-27, arm64)
         run: |
@@ -59,6 +117,7 @@ jobs:
           make clean
           make package PROFILE=modern FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
           mv packages/*.ipa "$OUT_DIR/XShare-Modern-iOS11-27-arm64.ipa"
+          unzip -l "$OUT_DIR/XShare-Modern-iOS11-27-arm64.ipa"
 
       - name: Upload iOS IPAs
         uses: actions/upload-artifact@v4
