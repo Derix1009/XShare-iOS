@@ -34,31 +34,20 @@ jobs:
 
           printf -- '---\narchs: [ armv7, armv7s, arm64 ]\nplatform: ios\ninstall-name: /usr/lib/system/liblaunch.dylib\ncurrent-version: 765.1.8\ncompatibility-version: 1\n...\n' > "$THEOS/sdks/iPhoneOS9.3.sdk/usr/lib/system/liblaunch.tbd"
 
-          python3 -c '
-          import os, re
-          p = os.path.join(os.environ["THEOS"], "sdks/iPhoneOS9.3.sdk/usr/lib/system/libsystem_c.tbd")
-          s = open(p).read()
-          add = [x for x in ["_memset", "_bzero", "_memcpy", "_memmove", "_memcmp"] if x not in s]
-          if add:
-              s = re.sub(r"(symbols:\s*\[\s*)", r"\1" + ", ".join(add) + ", ", s)
-              open(p, "w").write(s)
-          print("Patched libsystem_c.tbd:", add)
-          '
-
           if [ ! -f "$THEOS/sdks/iPhoneOS9.3.sdk/usr/lib/crt1.3.1.o" ]; then
             printf '.text\n.arm\n.globl start\n.align 2\nstart:\n  ldr r0, [sp]\n  add r1, sp, #4\n  add r2, r1, r0, lsl #2\n  add r2, r2, #4\n  mov r3, r2\nLloop:\n  ldr r4, [r3], #4\n  cmp r4, #0\n  bne Lloop\n  bic sp, sp, #7\n  bl _main\n  bl _exit\n' > /tmp/crt1.s
             "$THEOS/toolchain/linux/iphone/bin/clang" -target armv7-apple-ios5.0 -marm -c /tmp/crt1.s -o "$THEOS/sdks/iPhoneOS9.3.sdk/usr/lib/crt1.3.1.o"
           fi
-
-          ls -la "$THEOS/sdks"
 
       - name: Build Legacy IPA (iOS 5-10, armv7)
         run: |
           OUT_DIR="$GITHUB_WORKSPACE/out-ios"
           mkdir -p "$OUT_DIR"
           if [ -f "iOS/Makefile" ]; then cd iOS; fi
+          printf '#include <stddef.h>\nvoid *memset(void *b, int c, size_t len) {\n  volatile unsigned char *p = (volatile unsigned char *)b;\n  unsigned char v = (unsigned char)c;\n  while (len--) *p++ = v;\n  return b;\n}\n' > XSCompat.c
           make clean
           make package PROFILE=legacy FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
+          rm -f XSCompat.c
           mv packages/*.ipa "$OUT_DIR/XShare-Legacy-iOS5-10-armv7.ipa"
 
       - name: Build Modern IPA (iOS 11-27, arm64)
@@ -66,6 +55,7 @@ jobs:
           OUT_DIR="$GITHUB_WORKSPACE/out-ios"
           mkdir -p "$OUT_DIR"
           if [ -f "iOS/Makefile" ]; then cd iOS; fi
+          rm -f XSCompat.c
           make clean
           make package PROFILE=modern FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
           mv packages/*.ipa "$OUT_DIR/XShare-Modern-iOS11-27-arm64.ipa"
