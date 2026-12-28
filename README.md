@@ -1,3 +1,4 @@
+![Uploading 1798469701589.jpg…]()
 # XShare for iOS
 
 Клиент локального файлообменника и чата **XShare** (`com.derix.xshare`) для устройств Apple на базе **iOS 5 – iOS 27**, полностью совместимый по сети с [XShare для Android и Windows](https://github.com/Derix1009/XShare).
