@@ -19,6 +19,7 @@ UIImage *XSTabIconSend(void);
 UIImage *XSTabIconChat(void);
 UIImage *XSTabIconProfile(void);
 UIImage *XSBadgeIconGitHub(void);
+UIImage *XSBadgeIconTelegram(void);
 UIImage *XSBadgeIconSite(void);
 
 @interface XSQRScannerViewController : UIViewController

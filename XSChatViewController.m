@@ -20,12 +20,12 @@
     return self;
 }
 + (CGFloat)heightForMessage:(XSChatMessage *)m width:(CGFloat)w {
-    CGSize sz = [m.text sizeWithFont:[UIFont systemFontOfSize:15.0f] constrainedToSize:CGSizeMake(w * 0.72f - 24.0f, 9999) lineBreakMode:NSLineBreakByWordWrapping];
+    CGSize sz = [m.text sizeWithFont:[UIFont systemFontOfSize:15.0f] constrainedToSize:CGSizeMake(MIN(480.0f, w * 0.72f) - 24.0f, 9999) lineBreakMode:NSLineBreakByWordWrapping];
     return MAX(58.0f, sz.height + 46.0f);
 }
 - (void)configureWithMessage:(XSChatMessage *)m palette:(XSThemePalette *)pal width:(CGFloat)w {
     self.backgroundColor = pal.background; self.contentView.backgroundColor = pal.background;
-    CGFloat maxBW = w * 0.76f;
+    CGFloat maxBW = MIN(480.0f, w * 0.76f);
     CGSize sz = [m.text sizeWithFont:[UIFont systemFontOfSize:15.0f] constrainedToSize:CGSizeMake(maxBW - 24.0f, 9999) lineBreakMode:NSLineBreakByWordWrapping];
     CGSize sSz = [m.outgoing ? @"Вы" : m.peerName sizeWithFont:[UIFont boldSystemFontOfSize:11.5f]];
     CGFloat bw = MAX(105.0f, MIN(maxBW, MAX(sz.width, sSz.width) + 26.0f)), bh = sz.height + 38.0f;
@@ -81,10 +81,11 @@
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGFloat w = self.view.bounds.size.width, h = self.view.bounds.size.height, topY = XSTopSafeInset(self) + 6.0f, bot = MAX(XSBottomSafeInset(self), _keyboardHeight);
+    CGFloat barW = MIN(660.0f, w - 24.0f), barX = (w - barW) / 2.0f;
     _peersScroll.frame = CGRectMake(0, topY, w, 46);
-    _inputBar.frame = CGRectMake(12, h - bot - 54, w - 24, 48);
-    _inputField.frame = CGRectMake(16, 5, _inputBar.bounds.size.width - 66, 38);
-    _sendBtn.frame = CGRectMake(_inputBar.bounds.size.width - 42, 6, 36, 36);
+    _inputBar.frame = CGRectMake(barX, h - bot - 54, barW, 48);
+    _inputField.frame = CGRectMake(16, 5, barW - 66, 38);
+    _sendBtn.frame = CGRectMake(barW - 42, 6, 36, 36);
     _table.frame = CGRectMake(0, topY + 50, w, MAX(40, _inputBar.frame.origin.y - (topY + 54)));
 }
 - (void)rebuildPeersBar {

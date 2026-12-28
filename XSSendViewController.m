@@ -31,7 +31,7 @@
 
     _nearbyCard = [[UIView alloc] init];
     _nearbyHeaderLabel = [[UILabel alloc] init]; _nearbyHeaderLabel.font = [UIFont boldSystemFontOfSize:15]; _nearbyHeaderLabel.text = @"Устройства поблизости"; [_nearbyCard addSubview:_nearbyHeaderLabel];
-    _nearbyEmptyLabel = [[UILabel alloc] init]; _nearbyEmptyLabel.numberOfLines = 0; _nearbyEmptyLabel.font = [UIFont systemFontOfSize:13]; _nearbyEmptyLabel.text = @"Откройте XShare на Android, Windows или другом iPhone в этой же сети Wi-Fi."; [_nearbyCard addSubview:_nearbyEmptyLabel];
+    _nearbyEmptyLabel = [[UILabel alloc] init]; _nearbyEmptyLabel.numberOfLines = 0; _nearbyEmptyLabel.font = [UIFont systemFontOfSize:13]; _nearbyEmptyLabel.text = @"Откройте XShare на Android, Windows или другом iPhone/iPad в этой же сети Wi-Fi."; [_nearbyCard addSubview:_nearbyEmptyLabel];
     _scanQrBtn = [UIButton buttonWithType:UIButtonTypeCustom]; [_scanQrBtn setTitle:@"Сканер QR" forState:UIControlStateNormal]; [_scanQrBtn addTarget:self action:@selector(quickScanTapped) forControlEvents:UIControlEventTouchUpInside]; [_nearbyCard addSubview:_scanQrBtn];
     _manualQrBtn = [UIButton buttonWithType:UIButtonTypeCustom]; [_manualQrBtn setTitle:@"Вставить код" forState:UIControlStateNormal]; [_manualQrBtn addTarget:self action:@selector(quickManualTapped) forControlEvents:UIControlEventTouchUpInside]; [_nearbyCard addSubview:_manualQrBtn];
     [_scroll addSubview:_nearbyCard];
@@ -40,7 +40,7 @@
     _recvTitleLabel = [[UILabel alloc] init]; _recvTitleLabel.font = [UIFont boldSystemFontOfSize:17]; _recvTitleLabel.textAlignment = (NSTextAlignment)1; _recvTitleLabel.text = @"Готово к получению"; [_receiveCard addSubview:_recvTitleLabel];
     _qrImageView = [[UIImageView alloc] init]; _qrImageView.contentMode = UIViewContentModeScaleAspectFit; _qrImageView.backgroundColor = [UIColor whiteColor]; _qrImageView.layer.cornerRadius = 16; _qrImageView.clipsToBounds = YES; [_receiveCard addSubview:_qrImageView];
     _recvMetaLabel = [[UILabel alloc] init]; _recvMetaLabel.numberOfLines = 0; _recvMetaLabel.font = [UIFont boldSystemFontOfSize:13]; _recvMetaLabel.textAlignment = (NSTextAlignment)1; [_receiveCard addSubview:_recvMetaLabel];
-    _recvHintLabel = [[UILabel alloc] init]; _recvHintLabel.numberOfLines = 0; _recvHintLabel.font = [UIFont systemFontOfSize:12.5f]; _recvHintLabel.textAlignment = (NSTextAlignment)1; _recvHintLabel.text = @"Отсканируйте QR-код на другом устройстве или выберите этот iPhone в списке рядом."; [_receiveCard addSubview:_recvHintLabel];
+    _recvHintLabel = [[UILabel alloc] init]; _recvHintLabel.numberOfLines = 0; _recvHintLabel.font = [UIFont systemFontOfSize:12.5f]; _recvHintLabel.textAlignment = (NSTextAlignment)1; _recvHintLabel.text = @"Отсканируйте QR-код на другом устройстве или выберите это устройство в списке рядом."; [_receiveCard addSubview:_recvHintLabel];
     _qrCopyBtn = [UIButton buttonWithType:UIButtonTypeCustom]; [_qrCopyBtn setTitle:@"Скопировать код подключения" forState:UIControlStateNormal]; [_qrCopyBtn addTarget:self action:@selector(copyQrPayload) forControlEvents:UIControlEventTouchUpInside]; [_receiveCard addSubview:_qrCopyBtn];
     [_scroll addSubview:_receiveCard];
 
@@ -83,35 +83,36 @@
         [row addTarget:self action:@selector(nearbyRowTapped:) forControlEvents:UIControlEventTouchUpInside];
         XSStyleCard(row, pal, YES, 14);
         UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(12,19,9,9)]; dot.backgroundColor = [UIColor colorWithRed:0.20 green:0.78 blue:0.35 alpha:1]; dot.layer.cornerRadius = 4.5f; dot.userInteractionEnabled = NO; [row addSubview:dot];
-        UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(28,6,230,18)]; lbl.font = [UIFont boldSystemFontOfSize:14]; lbl.textColor = pal.text; lbl.text = d.name; lbl.userInteractionEnabled = NO; [row addSubview:lbl];
-        UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(28,25,230,16)]; sub.font = [UIFont systemFontOfSize:11.5f]; sub.textColor = pal.subtext; sub.text = [NSString stringWithFormat:@"%@:%ld · Нажмите для отправки", d.host, (long)d.port]; sub.userInteractionEnabled = NO; [row addSubview:sub];
+        UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(28,6,480,18)]; lbl.font = [UIFont boldSystemFontOfSize:14]; lbl.textColor = pal.text; lbl.text = d.name; lbl.userInteractionEnabled = NO; [row addSubview:lbl];
+        UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(28,25,480,16)]; sub.font = [UIFont systemFontOfSize:11.5f]; sub.textColor = pal.subtext; sub.text = [NSString stringWithFormat:@"%@:%ld · Нажмите для отправки", d.host, (long)d.port]; sub.userInteractionEnabled = NO; [row addSubview:sub];
         [_nearbyCard addSubview:row]; [_nearbyButtons addObject:row];
     }
 }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    CGFloat w = self.view.bounds.size.width, topY = XSTopSafeInset(self) + 12.0f, botY = XSBottomSafeInset(self), cw = w - 32.0f;
-    _modeControl.frame = CGRectMake(16, topY, cw, 34); CGFloat y = topY + 48.0f;
+    CGFloat w = self.view.bounds.size.width, topY = XSTopSafeInset(self) + 12.0f, botY = XSBottomSafeInset(self);
+    CGFloat cw = MIN(620.0f, w - 32.0f), cx = (w - cw) / 2.0f;
+    _modeControl.frame = CGRectMake(cx, topY, cw, 34); CGFloat y = topY + 48.0f;
     BOOL isRecv = (_modeControl.selectedSegmentIndex == 1);
     _sendCard.hidden = isRecv; _nearbyCard.hidden = isRecv; _receiveCard.hidden = !isRecv;
     if (!isRecv) {
         _sendTitleLabel.frame = CGRectMake(16,16,cw-32,22); _sendInfoLabel.frame = CGRectMake(16,42,cw-32,38); _pickFilesBtn.frame = CGRectMake(16,88,cw-32,46);
         CGFloat sh = _statusLabel.text.length > 0 ? 36 : 0; _statusLabel.frame = CGRectMake(16,142,cw-32,sh);
-        _sendCard.frame = CGRectMake(16, y, cw, sh > 0 ? 186 : 150); y += _sendCard.frame.size.height + 14;
+        _sendCard.frame = CGRectMake(cx, y, cw, sh > 0 ? 186 : 150); y += _sendCard.frame.size.height + 14;
         _nearbyHeaderLabel.frame = CGRectMake(16,14,cw-32,22); CGFloat ny = 44.0f;
         if (_nearbyButtons.count == 0) { _nearbyEmptyLabel.hidden = NO; _nearbyEmptyLabel.frame = CGRectMake(16,ny,cw-32,38); ny += 46.0f; }
         else { _nearbyEmptyLabel.hidden = YES; for (UIButton *row in _nearbyButtons) { row.frame = CGRectMake(14,ny,cw-28,48); ny += 56.0f; } }
         CGFloat hw = (cw - 38.0f) / 2.0f; _scanQrBtn.frame = CGRectMake(14,ny+2,hw,40); _manualQrBtn.frame = CGRectMake(24+hw,ny+2,hw,40);
-        _nearbyCard.frame = CGRectMake(16, y, cw, ny + 56); y += _nearbyCard.frame.size.height + 14;
+        _nearbyCard.frame = CGRectMake(cx, y, cw, ny + 56); y += _nearbyCard.frame.size.height + 14;
     } else {
-        _recvTitleLabel.frame = CGRectMake(16,16,cw-32,22); CGFloat qrSize = MIN(200.0f, cw - 60.0f);
+        _recvTitleLabel.frame = CGRectMake(16,16,cw-32,22); CGFloat qrSize = MIN(220.0f, cw - 60.0f);
         _qrImageView.frame = CGRectMake((cw-qrSize)/2.0f,48,qrSize,qrSize); _recvMetaLabel.frame = CGRectMake(16,58+qrSize,cw-32,22);
         _recvHintLabel.frame = CGRectMake(16,84+qrSize,cw-32,36); _qrCopyBtn.frame = CGRectMake(16,128+qrSize,cw-32,42);
-        _receiveCard.frame = CGRectMake(16, y, cw, 186 + qrSize); y += _receiveCard.frame.size.height + 14;
+        _receiveCard.frame = CGRectMake(cx, y, cw, 186 + qrSize); y += _receiveCard.frame.size.height + 14;
     }
     _progressCard.hidden = (self.transferProgress == nil);
     if (self.transferProgress) {
-        _progressCard.frame = CGRectMake(16,y,cw,92); _progTitleLabel.frame = CGRectMake(16,12,cw-32,20);
+        _progressCard.frame = CGRectMake(cx,y,cw,92); _progTitleLabel.frame = CGRectMake(16,12,cw-32,20);
         _progressView.frame = CGRectMake(16,42,cw-32,8); _progBytesLabel.frame = CGRectMake(16,58,cw-32,18); y += 106;
     }
     _scroll.contentSize = CGSizeMake(w, y + botY + 24);
@@ -120,7 +121,7 @@
 - (void)refreshData {
     _statusLabel.text = self.transferStatus ?: @"";
     if (self.invitation) {
-        UIImage *qr = XSGenerateQRImage([self.invitation toQrPayload], 200.0f);
+        UIImage *qr = XSGenerateQRImage([self.invitation toQrPayload], 220.0f);
         _qrImageView.image = qr; _qrImageView.hidden = (qr == nil);
         _recvMetaLabel.text = [NSString stringWithFormat:@"%@ · %@:%ld", self.invitation.deviceName, self.invitation.host, (long)self.invitation.port];
     } else { _qrImageView.hidden = YES; _recvMetaLabel.text = @"Нет подключения к Wi-Fi"; }
@@ -140,7 +141,7 @@
     Class alertCls = NSClassFromString(@"UIAlertController");
     if (alertCls) {
         id ac = [alertCls alertControllerWithTitle:@"Выберите файлы" message:nil preferredStyle:0]; Class actCls = NSClassFromString(@"UIAlertAction");
-        if (hasDoc) [ac addAction:[actCls actionWithTitle:@"Файлы (iCloud / На iPhone)" style:0 handler:^(id a) { [self openDocPicker]; }]];
+        if (hasDoc) [ac addAction:[actCls actionWithTitle:@"Файлы (iCloud / На устройстве)" style:0 handler:^(id a) { [self openDocPicker]; }]];
         [ac addAction:[actCls actionWithTitle:@"Фото и видео" style:0 handler:^(id a) { [self openPhotoPicker]; }]];
         [ac addAction:[actCls actionWithTitle:@"Из папки XShare" style:0 handler:^(id a) { [self openReceivedFolderPicker]; }]];
         [ac addAction:[actCls actionWithTitle:@"Отмена" style:1 handler:^(id a) {}]];

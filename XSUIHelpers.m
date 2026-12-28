@@ -142,7 +142,7 @@ void XSStyleButton(UIButton *btn, XSThemePalette *pal, BOOL primary) {
             btn.titleLabel.shadowOffset = CGSizeZero;
         }
         CAGradientLayer *shine = [CAGradientLayer layer];
-        shine.name = @"XSGlossLayer"; shine.frame = CGRectMake(0, 0, 600, 26);
+        shine.name = @"XSGlossLayer"; shine.frame = CGRectMake(0, 0, 800, 26);
         shine.colors = @[(id)[UIColor colorWithWhite:1 alpha:primary ? 0.38 : (pal.dark ? 0.14 : 0.65)].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.05].CGColor];
         [btn.layer insertSublayer:shine atIndex:0];
         return;
@@ -236,20 +236,85 @@ static UIImage *XSDrawIcon(void (^b)(void)) {
 UIImage *XSTabIconSend(void) { return XSDrawIcon(^{ UIBezierPath *p = [UIBezierPath bezierPath]; [p moveToPoint:CGPointMake(3,12)]; [p addLineToPoint:CGPointMake(21,4)]; [p addLineToPoint:CGPointMake(14,20)]; [p addLineToPoint:CGPointMake(11,13)]; [p closePath]; p.lineWidth = 1.8f; [p stroke]; }); }
 UIImage *XSTabIconChat(void) { return XSDrawIcon(^{ UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(3,4,18,13) cornerRadius:4]; p.lineWidth = 1.8f; [p stroke]; UIBezierPath *t = [UIBezierPath bezierPath]; [t moveToPoint:CGPointMake(7,17)]; [t addLineToPoint:CGPointMake(6,21)]; [t addLineToPoint:CGPointMake(11,17)]; t.lineWidth = 1.8f; [t stroke]; }); }
 UIImage *XSTabIconProfile(void) { return XSDrawIcon(^{ UIBezierPath *h = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(8,3,8,8)]; h.lineWidth = 1.8f; [h stroke]; UIBezierPath *b = [UIBezierPath bezierPath]; [b moveToPoint:CGPointMake(4,21)]; [b addCurveToPoint:CGPointMake(20,21) controlPoint1:CGPointMake(4,14) controlPoint2:CGPointMake(20,14)]; b.lineWidth = 1.8f; [b stroke]; }); }
+
+// Точный векторный логотип GitHub Octocat (из SVG 24x24 -> 32x32)
 UIImage *XSBadgeIconGitHub(void) {
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(30, 30), NO, 0.0f);
-    [[UIColor colorWithWhite:0.16 alpha:1] setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0,0,30,30)] fill];
-    [[UIColor whiteColor] setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(7,8,16,15)] fill];
-    UIBezierPath *e = [UIBezierPath bezierPath]; [e moveToPoint:CGPointMake(8,13)]; [e addLineToPoint:CGPointMake(9,6)]; [e addLineToPoint:CGPointMake(13,10)]; [e moveToPoint:CGPointMake(22,13)]; [e addLineToPoint:CGPointMake(21,6)]; [e addLineToPoint:CGPointMake(17,10)]; [e fill];
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(32, 32), NO, 0.0f);
+    [[UIColor colorWithRed:0.14 green:0.16 blue:0.18 alpha:1.0] setFill];
+    [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, 32, 32)] fill];
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx, 4.0f, 4.0f); // 24x24 SVG в центре 32x32
+    [[UIColor whiteColor] setFill];
+    UIBezierPath *gh = [UIBezierPath bezierPath];
+    [gh moveToPoint:CGPointMake(12.0, 2.0)];
+    [gh addCurveToPoint:CGPointMake(2.0, 12.26) controlPoint1:CGPointMake(6.48, 2.0) controlPoint2:CGPointMake(2.0, 6.59)];
+    [gh addCurveToPoint:CGPointMake(8.84, 21.99) controlPoint1:CGPointMake(2.0, 16.78) controlPoint2:CGPointMake(4.86, 20.62)];
+    [gh addCurveToPoint:CGPointMake(9.50, 21.37) controlPoint1:CGPointMake(9.34, 22.08) controlPoint2:CGPointMake(9.50, 21.78)];
+    [gh addLineToPoint:CGPointMake(9.50, 19.37)];
+    [gh addCurveToPoint:CGPointMake(6.14, 18.08) controlPoint1:CGPointMake(6.72, 19.99) controlPoint2:CGPointMake(6.14, 18.08)];
+    [gh addCurveToPoint:CGPointMake(5.04, 16.64) controlPoint1:CGPointMake(5.68, 16.90) controlPoint2:CGPointMake(5.04, 16.64)];
+    [gh addCurveToPoint:CGPointMake(5.12, 16.36) controlPoint1:CGPointMake(4.14, 16.01) controlPoint2:CGPointMake(5.12, 16.36)];
+    [gh addCurveToPoint:CGPointMake(6.65, 17.42) controlPoint1:CGPointMake(6.12, 16.43) controlPoint2:CGPointMake(6.65, 17.42)];
+    [gh addCurveToPoint:CGPointMake(9.56, 18.23) controlPoint1:CGPointMake(7.55, 18.99) controlPoint2:CGPointMake(9.00, 18.54)];
+    [gh addCurveToPoint:CGPointMake(10.22, 16.82) controlPoint1:CGPointMake(9.65, 17.56) controlPoint2:CGPointMake(9.91, 17.10)];
+    [gh addCurveToPoint:CGPointMake(5.84, 11.96) controlPoint1:CGPointMake(8.00, 16.57) controlPoint2:CGPointMake(5.84, 15.69)];
+    [gh addCurveToPoint:CGPointMake(6.87, 8.99) controlPoint1:CGPointMake(5.84, 10.89) controlPoint2:CGPointMake(6.21, 9.75)];
+    [gh addCurveToPoint:CGPointMake(6.97, 6.06) controlPoint1:CGPointMake(6.77, 8.73) controlPoint2:CGPointMake(6.42, 7.67)];
+    [gh addCurveToPoint:CGPointMake(9.72, 7.12) controlPoint1:CGPointMake(6.97, 6.06) controlPoint2:CGPointMake(7.81, 5.79)];
+    [gh addCurveToPoint:CGPointMake(14.28, 7.12) controlPoint1:CGPointMake(11.18, 6.70) controlPoint2:CGPointMake(12.82, 6.70)];
+    [gh addCurveToPoint:CGPointMake(17.03, 6.06) controlPoint1:CGPointMake(16.19, 5.79) controlPoint2:CGPointMake(17.03, 6.06)];
+    [gh addCurveToPoint:CGPointMake(17.13, 8.99) controlPoint1:CGPointMake(17.58, 7.67) controlPoint2:CGPointMake(17.23, 8.73)];
+    [gh addCurveToPoint:CGPointMake(18.16, 11.96) controlPoint1:CGPointMake(17.79, 9.75) controlPoint2:CGPointMake(18.16, 10.89)];
+    [gh addCurveToPoint:CGPointMake(13.76, 16.82) controlPoint1:CGPointMake(18.16, 15.70) controlPoint2:CGPointMake(15.99, 16.56)];
+    [gh addCurveToPoint:CGPointMake(14.50, 18.89) controlPoint1:CGPointMake(14.16, 17.17) controlPoint2:CGPointMake(14.50, 17.85)];
+    [gh addLineToPoint:CGPointMake(14.50, 21.37)];
+    [gh addCurveToPoint:CGPointMake(15.17, 21.99) controlPoint1:CGPointMake(14.50, 21.78) controlPoint2:CGPointMake(14.67, 22.09)];
+    [gh addCurveToPoint:CGPointMake(22.0, 12.26) controlPoint1:CGPointMake(19.14, 20.62) controlPoint2:CGPointMake(22.0, 16.78)];
+    [gh addCurveToPoint:CGPointMake(12.0, 2.0) controlPoint1:CGPointMake(22.0, 6.59) controlPoint2:CGPointMake(17.52, 2.0)];
+    [gh closePath];
+    [gh fill];
+    CGContextRestoreGState(ctx);
     UIImage *i = UIGraphicsGetImageFromCurrentImageContext(); UIGraphicsEndImageContext(); return i;
 }
+
+// Точный векторный логотип Telegram (SVG 24x24 -> 32x32)
+UIImage *XSBadgeIconTelegram(void) {
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(32, 32), NO, 0.0f);
+    [[UIColor colorWithRed:0.15 green:0.65 blue:0.91 alpha:1.0] setFill];
+    [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, 32, 32)] fill];
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx, 3.0f, 4.0f);
+    [[UIColor whiteColor] setFill];
+    UIBezierPath *tg = [UIBezierPath bezierPath];
+    [tg moveToPoint:CGPointMake(20.6, 5.1)];
+    [tg addLineToPoint:CGPointMake(4.0, 11.5)];
+    [tg addCurveToPoint:CGPointMake(4.1, 13.0) controlPoint1:CGPointMake(3.2, 11.8) controlPoint2:CGPointMake(3.3, 12.7)];
+    [tg addLineToPoint:CGPointMake(8.3, 14.3)];
+    [tg addLineToPoint:CGPointMake(18.1, 8.2)];
+    [tg addCurveToPoint:CGPointMake(18.5, 8.6) controlPoint1:CGPointMake(18.5, 7.9) controlPoint2:CGPointMake(18.8, 8.3)];
+    [tg addLineToPoint:CGPointMake(10.6, 15.8)];
+    [tg addLineToPoint:CGPointMake(10.3, 19.7)];
+    [tg addCurveToPoint:CGPointMake(11.4, 19.3) controlPoint1:CGPointMake(10.8, 19.7) controlPoint2:CGPointMake(11.1, 19.5)];
+    [tg addLineToPoint:CGPointMake(13.6, 17.2)];
+    [tg addLineToPoint:CGPointMake(17.8, 20.3)];
+    [tg addCurveToPoint:CGPointMake(19.3, 19.4) controlPoint1:CGPointMake(18.5, 20.8) controlPoint2:CGPointMake(19.1, 20.5)];
+    [tg addLineToPoint:CGPointMake(21.9, 6.2)];
+    [tg addCurveToPoint:CGPointMake(20.6, 5.1) controlPoint1:CGPointMake(22.1, 5.3) controlPoint2:CGPointMake(21.3, 4.8)];
+    [tg closePath];
+    [tg fill];
+    CGContextRestoreGState(ctx);
+    UIImage *i = UIGraphicsGetImageFromCurrentImageContext(); UIGraphicsEndImageContext(); return i;
+}
+
 UIImage *XSBadgeIconSite(void) {
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(30, 30), NO, 0.0f);
-    [[UIColor colorWithRed:0.12 green:0.56 blue:0.95 alpha:1] setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0,0,30,30)] fill];
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(32, 32), NO, 0.0f);
+    [[UIColor colorWithRed:0.12 green:0.56 blue:0.95 alpha:1] setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0,0,32,32)] fill];
     [[UIColor whiteColor] setStroke];
-    UIBezierPath *g = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(7,7,16,16)]; g.lineWidth = 1.6f; [g stroke];
-    UIBezierPath *v = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(11,7,8,16)]; v.lineWidth = 1.3f; [v stroke];
-    UIBezierPath *h = [UIBezierPath bezierPath]; [h moveToPoint:CGPointMake(7,15)]; [h addLineToPoint:CGPointMake(23,15)]; h.lineWidth = 1.3f; [h stroke];
+    UIBezierPath *g = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(8,8,16,16)]; g.lineWidth = 1.6f; [g stroke];
+    UIBezierPath *v = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(12,8,8,16)]; v.lineWidth = 1.3f; [v stroke];
+    UIBezierPath *h = [UIBezierPath bezierPath]; [h moveToPoint:CGPointMake(8,16)]; [h addLineToPoint:CGPointMake(24,16)]; h.lineWidth = 1.3f; [h stroke];
     UIImage *i = UIGraphicsGetImageFromCurrentImageContext(); UIGraphicsEndImageContext(); return i;
 }
 

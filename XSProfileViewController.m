@@ -31,8 +31,14 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
     [tv deselectRowAtIndexPath:ip animated:YES];
     NSURL *url = [NSURL fileURLWithPath:[XSReceivedDirectoryPath() stringByAppendingPathComponent:_files[ip.row]]];
     Class actCls = NSClassFromString(@"UIActivityViewController");
-    if (actCls) [self presentViewController:[[actCls alloc] initWithActivityItems:@[url] applicationActivities:nil] animated:YES completion:nil];
-    else XSShowAlert(self, _files[ip.row], url.path);
+    if (actCls) {
+        UIViewController *avc = [[actCls alloc] initWithActivityItems:@[url] applicationActivities:nil];
+        if ([avc respondsToSelector:@selector(popoverPresentationController)]) {
+            UIPopoverPresentationController *pop = [avc popoverPresentationController];
+            pop.sourceView = tv; pop.sourceRect = [tv rectForRowAtIndexPath:ip];
+        }
+        [self presentViewController:avc animated:YES completion:nil];
+    } else XSShowAlert(self, _files[ip.row], url.path);
 }
 - (void)tableView:(UITableView *)tv commitEditingStyle:(UITableViewCellEditingStyle)st forRowAtIndexPath:(NSIndexPath *)ip {
     if (st == UITableViewCellEditingStyleDelete) {
@@ -89,7 +95,7 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyTheme) name:XSThemeDidChangeNotification object:nil];
     UIView *hdr = [[UIView alloc] initWithFrame:CGRectMake(0,0,self.view.bounds.size.width,128)]; hdr.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [hdr addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(headerTapped)]];
-    _titleLbl = [[UILabel alloc] initWithFrame:CGRectMake(16,22,hdr.bounds.size.width-32,34)]; _titleLbl.autoresizingMask = UIViewAutoresizingFlexibleWidth; _titleLbl.textAlignment = (NSTextAlignment)1; _titleLbl.font = [UIFont boldSystemFontOfSize:26]; _titleLbl.text = @"XShare"; [hdr addSubview:_titleLbl];
+    _titleLbl = [[UILabel alloc] initWithFrame:CGRectMake(16,22,hdr.bounds.size.width-32,34)]; _titleLbl.autoresizingMask = UIViewAutoresizingFlexibleWidth; _titleLbl.textAlignment = (NSTextAlignment)1; _titleLbl.font = [UIFont boldSystemFontOfSize:26]; _titleLbl.text = @"XShare \uF8FF"; [hdr addSubview:_titleLbl];
     _authorLbl = [[UILabel alloc] initWithFrame:CGRectMake(16,62,hdr.bounds.size.width-32,22)]; _authorLbl.autoresizingMask = UIViewAutoresizingFlexibleWidth; _authorLbl.textAlignment = (NSTextAlignment)1; _authorLbl.font = [UIFont systemFontOfSize:16]; _authorLbl.text = @"by Derix :)"; [hdr addSubview:_authorLbl];
     _verLbl = [[UILabel alloc] initWithFrame:CGRectMake(16,88,hdr.bounds.size.width-32,20)]; _verLbl.autoresizingMask = UIViewAutoresizingFlexibleWidth; _verLbl.textAlignment = (NSTextAlignment)1; _verLbl.font = [UIFont systemFontOfSize:14]; _verLbl.text = [NSString stringWithFormat:@"Версия %@", XSAppVersionText()]; [hdr addSubview:_verLbl];
     self.tableView.tableHeaderView = hdr; [self applyTheme];
@@ -99,7 +105,7 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
 - (void)applyTheme { XSThemePalette *pal = XSCurrentPalette(self.view); XSStyleGroupedTable(self.tableView, pal); _titleLbl.textColor = pal.text; _authorLbl.textColor = pal.subtext; _verLbl.textColor = pal.subtext; [self.tableView reloadData]; }
 - (void)headerTapped { if (++_eggTaps >= 5) { _eggTaps = 0; [self presentViewController:[[UINavigationController alloc] initWithRootViewController:[[XSFlappyGameViewController alloc] init]] animated:YES completion:nil]; } }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 2; }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s == 0 ? 3 : 2; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 3; }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     NSString *rid = ip.section == 0 ? @"info" : @"link";
     UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:rid] ?: [[UITableViewCell alloc] initWithStyle:(ip.section == 0 ? UITableViewCellStyleValue1 : UITableViewCellStyleSubtitle) reuseIdentifier:rid];
@@ -112,13 +118,17 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
     } else {
         c.selectionStyle = UITableViewCellSelectionStyleDefault; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         if (ip.row == 0) { c.textLabel.text = @"Разработчик"; c.detailTextLabel.text = @"github.com/Derix1009"; c.imageView.image = XSBadgeIconGitHub(); }
+        else if (ip.row == 1) { c.textLabel.text = @"Новости и обновления"; c.detailTextLabel.text = @"@teacher_jailbreak"; c.imageView.image = XSBadgeIconTelegram(); }
         else { c.textLabel.text = @"Официальный сайт"; c.detailTextLabel.text = @"xshareru.web.app"; c.imageView.image = XSBadgeIconSite(); }
     }
     return c;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [tv deselectRowAtIndexPath:ip animated:YES];
-    if (ip.section == 1) [[UIApplication sharedApplication] openURL:[NSURL URLWithString:(ip.row == 0 ? @"https://github.com/Derix1009/XShare-iOS" : @"https://xshareru.web.app/")]];
+    if (ip.section == 1) {
+        NSArray *urls = @[@"https://github.com/Derix1009/XShare-iOS", @"https://t.me/teacher_jailbreak", @"https://xshareru.web.app/"];
+        [[UIApplication sharedApplication] openURL:[NSURL URLWithString:urls[ip.row]]];
+    }
 }
 @end
 
