@@ -12,7 +12,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install dependencies & Theos
+      - name: Install dependencies, Theos & SDKs
         run: |
           sudo apt-get update
           sudo apt-get install -y zip unzip curl git make perl python3 xz-utils libtinfo6
@@ -24,8 +24,20 @@ jobs:
           ARCH=$(uname -m)
           curl -sL "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-${ARCH}.tar.xz" | tar -xJf - -C "$THEOS/toolchain/"
 
-          "$THEOS/bin/install-sdk" iPhoneOS10.3
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/theos-sdks
+          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS9.3.sdk
+          mkdir -p "$THEOS/sdks"
+          rm -rf "$THEOS/sdks/iPhoneOS9.3.sdk"
+          cp -a /tmp/theos-sdks/iPhoneOS9.3.sdk "$THEOS/sdks/"
+          rm -rf /tmp/theos-sdks
+
+          if [ ! -f "$THEOS/sdks/iPhoneOS9.3.sdk/usr/lib/crt1.3.1.o" ]; then
+            printf '.text\n.arm\n.globl start\n.align 2\nstart:\n  ldr r0, [sp]\n  add r1, sp, #4\n  add r2, r1, r0, lsl #2\n  add r2, r2, #4\n  mov r3, r2\nLloop:\n  ldr r4, [r3], #4\n  cmp r4, #0\n  bne Lloop\n  bic sp, sp, #7\n  bl _main\n  bl _exit\n' > /tmp/crt1.s
+            "$THEOS/toolchain/linux/iphone/bin/clang" -target armv7-apple-ios5.0 -marm -c /tmp/crt1.s -o "$THEOS/sdks/iPhoneOS9.3.sdk/usr/lib/crt1.3.1.o"
+          fi
+
           "$THEOS/bin/install-sdk" iPhoneOS16.5
+          ls -la "$THEOS/sdks"
 
       - name: Build Legacy IPA (iOS 5-10, armv7)
         run: |
