@@ -53,7 +53,7 @@
 @property (nonatomic, strong) UICollectionView *grid;
 @property (nonatomic, strong) NSArray *assets;
 @property (nonatomic, strong) NSMutableArray *selectedAssets;
-@property (nonatomic, strong) id imageManager;
+@property (nonatomic, strong) PHImageManager *imageManager;
 @property (nonatomic, strong) UIBarButtonItem *doneItem;
 @end
 
@@ -95,7 +95,7 @@
 
     [phLib requestAuthorization:^(PHAuthorizationStatus status) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (status == PHAuthorizationStatusAuthorized || status == 4 /* Limited iOS 14+ */) {
+            if (status == PHAuthorizationStatusAuthorized || status == 4) {
                 [self loadAssets];
             } else {
                 XSShowAlert(self, @"Нет доступа к фото", @"Разрешите доступ к Фото в Настройках устройства.");
@@ -118,16 +118,15 @@
 
 - (void)loadAssets {
     _imageManager = [NSClassFromString(@"PHImageManager") defaultManager];
-    id opts = [[NSClassFromString(@"PHFetchOptions") alloc] init];
-    [opts setSortDescriptors:@[[NSSortDescriptor sortDescriptorWithKey:@"creationDate" ascending:NO]]];
-    if ([opts respondsToSelector:@selector(setFetchLimit:)]) [opts setFetchLimit:300];
-    id result = [NSClassFromString(@"PHAsset") fetchAssetsWithOptions:opts];
+    PHFetchOptions *opts = [[NSClassFromString(@"PHFetchOptions") alloc] init];
+    opts.sortDescriptors = @[[NSSortDescriptor sortDescriptorWithKey:@"creationDate" ascending:NO]];
+    if ([opts respondsToSelector:@selector(setFetchLimit:)]) opts.fetchLimit = 300;
+    PHFetchResult *result = [NSClassFromString(@"PHAsset") fetchAssetsWithOptions:opts];
     NSMutableArray *arr = [NSMutableArray array];
-    NSUInteger cnt = [result count];
+    NSUInteger cnt = result.count;
     for (NSUInteger i = 0; i < cnt; i++) {
-        id asset = [result objectAtIndex:i];
-        PHAssetMediaType t = (PHAssetMediaType)[asset mediaType];
-        if (t == PHAssetMediaTypeImage || t == PHAssetMediaTypeVideo) [arr addObject:asset];
+        PHAsset *asset = (PHAsset *)[result objectAtIndex:i];
+        if (asset.mediaType == PHAssetMediaTypeImage || asset.mediaType == PHAssetMediaTypeVideo) [arr addObject:asset];
     }
     _assets = arr;
     [_grid reloadData];
@@ -146,18 +145,17 @@
     _doneItem.enabled = NO;
     self.title = @"Подготовка...";
     NSArray *picked = [_selectedAssets copy];
-    id imgMgr = _imageManager;
+    PHImageManager *imgMgr = _imageManager;
     dispatch_group_t grp = dispatch_group_create();
     NSMutableArray *outFiles = [NSMutableArray array];
     NSLock *lock = [[NSLock alloc] init];
 
     for (NSUInteger idx = 0; idx < picked.count; idx++) {
-        id asset = picked[idx];
-        PHAssetMediaType t = (PHAssetMediaType)[asset mediaType];
+        PHAsset *asset = (PHAsset *)picked[idx];
         dispatch_group_enter(grp);
-        if (t == PHAssetMediaTypeVideo) {
-            id vOpts = [[NSClassFromString(@"PHVideoRequestOptions") alloc] init];
-            [vOpts setNetworkAccessAllowed:YES];
+        if (asset.mediaType == PHAssetMediaTypeVideo) {
+            PHVideoRequestOptions *vOpts = [[NSClassFromString(@"PHVideoRequestOptions") alloc] init];
+            vOpts.networkAccessAllowed = YES;
             [imgMgr requestAVAssetForVideo:asset options:vOpts resultHandler:^(AVAsset *avAsset, AVAudioMix *mix, NSDictionary *info) {
                 if ([avAsset isKindOfClass:[AVURLAsset class]]) {
                     NSURL *u = ((AVURLAsset *)avAsset).URL;
@@ -169,9 +167,9 @@
                 dispatch_group_leave(grp);
             }];
         } else {
-            id iOpts = [[NSClassFromString(@"PHImageRequestOptions") alloc] init];
-            [iOpts setNetworkAccessAllowed:YES];
-            [iOpts setDeliveryMode:PHImageRequestOptionsDeliveryModeHighQualityFormat];
+            PHImageRequestOptions *iOpts = [[NSClassFromString(@"PHImageRequestOptions") alloc] init];
+            iOpts.networkAccessAllowed = YES;
+            iOpts.deliveryMode = PHImageRequestOptionsDeliveryModeHighQualityFormat;
             [imgMgr requestImageDataForAsset:asset options:iOpts resultHandler:^(NSData *imageData, NSString *dataUTI, UIImageOrientation orientation, NSDictionary *info) {
                 if (imageData.length > 0) {
                     NSURL *fileUrl = info[@"PHImageFileURLKey"];
@@ -202,7 +200,7 @@
 
 - (UICollectionViewCell *)collectionView:(UICollectionView *)cv cellForItemAtIndexPath:(NSIndexPath *)ip {
     XSPhotoGridCell *cell = [cv dequeueReusableCellWithReuseIdentifier:@"ph" forIndexPath:ip];
-    id asset = _assets[ip.row];
+    PHAsset *asset = (PHAsset *)_assets[ip.row];
     XSThemePalette *pal = XSCurrentPalette(self.view);
     NSUInteger selIdx = [_selectedAssets indexOfObject:asset];
     if (selIdx != NSNotFound) {
@@ -214,28 +212,25 @@
         cell.badgeLabel.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
         cell.badgeLabel.text = @"";
     }
-    PHAssetMediaType t = (PHAssetMediaType)[asset mediaType];
-    if (t == PHAssetMediaTypeVideo) {
-        NSTimeInterval dur = [asset duration];
+    if (asset.mediaType == PHAssetMediaTypeVideo) {
+        NSTimeInterval dur = asset.duration;
         cell.videoLabel.hidden = NO;
         cell.videoLabel.text = [NSString stringWithFormat:@"%d:%02d", (int)dur / 60, (int)dur % 60];
     } else {
         cell.videoLabel.hidden = YES;
     }
 
-    NSString *localId = [asset localIdentifier];
     cell.tag = ip.row;
     CGFloat sc = [UIScreen mainScreen].scale;
     CGSize targetSz = CGSizeMake(140 * sc, 140 * sc);
     [_imageManager requestImageForAsset:asset targetSize:targetSz contentMode:PHImageContentModeAspectFill options:nil resultHandler:^(UIImage *result, NSDictionary *info) {
         if (result && cell.tag == ip.row) cell.thumbView.image = result;
-        (void)localId;
     }];
     return cell;
 }
 
 - (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip {
-    id asset = _assets[ip.row];
+    PHAsset *asset = (PHAsset *)_assets[ip.row];
     if ([_selectedAssets containsObject:asset]) {
         [_selectedAssets removeObject:asset];
     } else {
