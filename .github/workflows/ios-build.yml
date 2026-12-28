@@ -20,7 +20,6 @@ jobs:
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
           git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
-
           ARCH=$(uname -m)
           curl -sL "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-${ARCH}.tar.xz" | tar -xJf - -C "$THEOS/toolchain/"
 
@@ -45,55 +44,30 @@ jobs:
           python3 -c '
           import os, shutil, plistlib
           os.makedirs("Resources", exist_ok=True)
-          if os.path.exists("Info.plist") and not os.path.exists("Resources/Info.plist"):
-              shutil.copy2("Info.plist", "Resources/Info.plist")
-          if os.path.exists("xshare_logo.png") and not os.path.exists("Resources/xshare_logo.png"):
-              shutil.copy2("xshare_logo.png", "Resources/xshare_logo.png")
+          if os.path.exists("Info.plist") and not os.path.exists("Resources/Info.plist"): shutil.copy2("Info.plist", "Resources/Info.plist")
+          if os.path.exists("xshare_logo.png") and not os.path.exists("Resources/xshare_logo.png"): shutil.copy2("xshare_logo.png", "Resources/xshare_logo.png")
           if os.path.exists("Resources/xshare_logo.png"):
               shutil.copy2("Resources/xshare_logo.png", "Resources/Icon.png")
               shutil.copy2("Resources/xshare_logo.png", "Resources/Icon@2x.png")
           open("Resources/PkgInfo", "wb").write(b"APPL????")
           p = "Resources/Info.plist"
-          if os.path.exists(p):
-              with open(p, "rb") as f:
-                  d = plistlib.load(f)
-          else:
-              d = {
-                  "CFBundleDevelopmentRegion": "en",
-                  "CFBundleDisplayName": "XShare",
-                  "CFBundleExecutable": "XShare",
-                  "CFBundleIdentifier": "com.derix.xshare",
-                  "CFBundleInfoDictionaryVersion": "6.0",
-                  "CFBundleName": "XShare",
-                  "CFBundlePackageType": "APPL",
-                  "CFBundleShortVersionString": "1.1.0",
-                  "CFBundleVersion": "1",
-                  "LSRequiresIPhoneOS": True,
-                  "MinimumOSVersion": "5.0",
-                  "UIDeviceFamily": [1, 2],
-                  "UILaunchScreen": {},
-                  "UISupportedInterfaceOrientations": [
-                      "UIInterfaceOrientationPortrait",
-                      "UIInterfaceOrientationLandscapeLeft",
-                      "UIInterfaceOrientationLandscapeRight",
-                  ],
-                  "UIFileSharingEnabled": True,
-                  "LSSupportsOpeningDocumentsInPlace": True,
-                  "NSAppTransportSecurity": {
-                      "NSAllowsArbitraryLoads": True,
-                      "NSAllowsLocalNetworking": True,
-                  },
-                  "NSLocalNetworkUsageDescription": "XShare uses local Wi-Fi for device discovery, chat and file transfer.",
-                  "NSBonjourServices": ["_xshare._tcp"],
-                  "NSCameraUsageDescription": "Camera is used to scan XShare QR codes.",
-                  "NSPhotoLibraryUsageDescription": "Photo library access is used to send photos and videos.",
-              }
+          d = plistlib.load(open(p, "rb")) if os.path.exists(p) else {
+              "CFBundleDevelopmentRegion": "en", "CFBundleDisplayName": "XShare", "CFBundleExecutable": "XShare",
+              "CFBundleIdentifier": "com.derix.xshare", "CFBundleInfoDictionaryVersion": "6.0", "CFBundleName": "XShare",
+              "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "1.0.0",
+              "LSRequiresIPhoneOS": True, "MinimumOSVersion": "5.0", "UIDeviceFamily": [1, 2], "UILaunchScreen": {},
+              "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
+              "UIFileSharingEnabled": True, "LSSupportsOpeningDocumentsInPlace": True,
+              "NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True, "NSAllowsLocalNetworking": True},
+              "NSLocalNetworkUsageDescription": "XShare uses local Wi-Fi for device discovery, chat and file transfer.",
+              "NSBonjourServices": ["_xshare._tcp"],
+              "NSCameraUsageDescription": "Camera is used to scan XShare QR codes.",
+              "NSPhotoLibraryUsageDescription": "Photo library access is used to send photos and videos."
+          }
           if os.path.exists("Resources/Icon.png"):
               d["CFBundleIconFile"] = "Icon.png"
               d["CFBundleIconFiles"] = ["Icon.png", "Icon@2x.png"]
-          with open(p, "wb") as f:
-              plistlib.dump(d, f, fmt=plistlib.FMT_XML)
-          print("Prepared Resources:", os.listdir("Resources"))
+          plistlib.dump(d, open(p, "wb"), fmt=plistlib.FMT_XML)
           '
 
       - name: Build Legacy IPA (iOS 5-10, armv7)
@@ -101,6 +75,7 @@ jobs:
           OUT_DIR="$GITHUB_WORKSPACE/out-ios"
           mkdir -p "$OUT_DIR"
           if [ -f "iOS/Makefile" ]; then cd iOS; fi
+          python3 -c 'import plistlib; p="Resources/Info.plist"; d=plistlib.load(open(p,"rb")); d["CFBundleShortVersionString"]="1.0.0-arm7"; plistlib.dump(d,open(p,"wb"),fmt=plistlib.FMT_XML)'
           printf '#include <stddef.h>\nvoid *memset(void *b, int c, size_t len) {\n  volatile unsigned char *p = (volatile unsigned char *)b;\n  unsigned char v = (unsigned char)c;\n  while (len--) *p++ = v;\n  return b;\n}\n' > XSCompat.c
           make clean
           make package PROFILE=legacy FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
@@ -114,6 +89,7 @@ jobs:
           mkdir -p "$OUT_DIR"
           if [ -f "iOS/Makefile" ]; then cd iOS; fi
           rm -f XSCompat.c
+          python3 -c 'import plistlib; p="Resources/Info.plist"; d=plistlib.load(open(p,"rb")); d["CFBundleShortVersionString"]="1.0.0-arm64"; plistlib.dump(d,open(p,"wb"),fmt=plistlib.FMT_XML)'
           make clean
           make package PROFILE=modern FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
           mv packages/*.ipa "$OUT_DIR/XShare-Modern-iOS11-27-arm64.ipa"
