@@ -38,11 +38,11 @@ jobs:
             "$THEOS/toolchain/linux/iphone/bin/clang" -target armv7-apple-ios5.0 -marm -c /tmp/crt1.s -o "$THEOS/sdks/iPhoneOS9.3.sdk/usr/lib/crt1.3.1.o"
           fi
 
-      - name: Prepare Resources & Info.plist
+      - name: Prepare Resources, LaunchImages & Info.plist
         run: |
           if [ -f "iOS/Makefile" ]; then cd iOS; fi
           python3 -c '
-          import os, shutil, plistlib
+          import os, shutil, plistlib, struct, zlib
           os.makedirs("Resources", exist_ok=True)
           if os.path.exists("Info.plist") and not os.path.exists("Resources/Info.plist"): shutil.copy2("Info.plist", "Resources/Info.plist")
           if os.path.exists("xshare_logo.png") and not os.path.exists("Resources/xshare_logo.png"): shutil.copy2("xshare_logo.png", "Resources/xshare_logo.png")
@@ -50,13 +50,37 @@ jobs:
               shutil.copy2("Resources/xshare_logo.png", "Resources/Icon.png")
               shutil.copy2("Resources/xshare_logo.png", "Resources/Icon@2x.png")
           open("Resources/PkgInfo", "wb").write(b"APPL????")
+
+          def chunk(tag, data):
+              return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+          def make_png(path, w, h, rgb=(15, 15, 18)):
+              row = b"\x00" + bytes(rgb) * w
+              idat = zlib.compress(row * h, 1)
+              png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack("!IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+              open(path, "wb").write(png)
+
+          launches = [
+              ("Default.png", 320, 480), ("Default@2x.png", 640, 960), ("Default-568h@2x.png", 640, 1136),
+              ("Default-667h@2x.png", 750, 1334), ("Default-736h@3x.png", 1242, 2208),
+              ("Default-812h@3x.png", 1125, 2436), ("Default-896h-2x@2x.png", 828, 1792), ("Default-896h-3x@3x.png", 1242, 2688),
+              ("Default-Portrait~ipad.png", 768, 1024), ("Default-Landscape~ipad.png", 1024, 768),
+              ("Default-Portrait@2x~ipad.png", 1536, 2048), ("Default-Landscape@2x~ipad.png", 2048, 1536),
+              ("Default-Portrait-1112h@2x~ipad.png", 1668, 2224), ("Default-Landscape-1112h@2x~ipad.png", 2224, 1668),
+              ("Default-Portrait-1194h@2x~ipad.png", 1668, 2388), ("Default-Landscape-1194h@2x~ipad.png", 2388, 1668),
+              ("Default-Portrait-1366h@2x~ipad.png", 2048, 2732), ("Default-Landscape-1366h@2x~ipad.png", 2732, 2048),
+          ]
+          for name, w, h in launches:
+              make_png(os.path.join("Resources", name), w, h)
+
+          def l_item(name, orient, sz, min_os="7.0"):
+              return {"UILaunchImageMinimumOSVersion": min_os, "UILaunchImageName": name, "UILaunchImageOrientation": orient, "UILaunchImageSize": sz}
+
           p = "Resources/Info.plist"
           d = plistlib.load(open(p, "rb")) if os.path.exists(p) else {
               "CFBundleDevelopmentRegion": "en", "CFBundleDisplayName": "XShare", "CFBundleExecutable": "XShare",
               "CFBundleIdentifier": "com.derix.xshare", "CFBundleInfoDictionaryVersion": "6.0", "CFBundleName": "XShare",
               "CFBundlePackageType": "APPL", "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "1.0.0",
-              "LSRequiresIPhoneOS": True, "MinimumOSVersion": "5.0", "UIDeviceFamily": [1, 2], "UILaunchScreen": {},
-              "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
+              "LSRequiresIPhoneOS": True, "MinimumOSVersion": "5.0",
               "UIFileSharingEnabled": True, "LSSupportsOpeningDocumentsInPlace": True,
               "NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True, "NSAllowsLocalNetworking": True},
               "NSLocalNetworkUsageDescription": "XShare uses local Wi-Fi for device discovery, chat and file transfer.",
@@ -64,6 +88,29 @@ jobs:
               "NSCameraUsageDescription": "Camera is used to scan XShare QR codes.",
               "NSPhotoLibraryUsageDescription": "Photo library access is used to send photos and videos."
           }
+          d["UIDeviceFamily"] = [1, 2]
+          d["UILaunchScreen"] = {}
+          d["UISupportedInterfaceOrientations"] = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+          d["UISupportedInterfaceOrientations~ipad"] = ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+          d["UILaunchImages"] = [
+              l_item("Default", "Portrait", "{320, 480}"),
+              l_item("Default-568h", "Portrait", "{320, 568}"),
+              l_item("Default-667h", "Portrait", "{375, 667}", "8.0"),
+              l_item("Default-736h", "Portrait", "{414, 736}", "8.0"),
+              l_item("Default-812h", "Portrait", "{375, 812}", "11.0"),
+              l_item("Default-896h-2x", "Portrait", "{414, 896}", "12.0"),
+              l_item("Default-896h-3x", "Portrait", "{414, 896}", "12.0"),
+          ]
+          d["UILaunchImages~ipad"] = [
+              l_item("Default-Portrait", "Portrait", "{768, 1024}"),
+              l_item("Default-Landscape", "Landscape", "{768, 1024}"),
+              l_item("Default-Portrait-1112h", "Portrait", "{834, 1112}", "9.0"),
+              l_item("Default-Landscape-1112h", "Landscape", "{834, 1112}", "9.0"),
+              l_item("Default-Portrait-1194h", "Portrait", "{834, 1194}", "12.0"),
+              l_item("Default-Landscape-1194h", "Landscape", "{834, 1194}", "12.0"),
+              l_item("Default-Portrait-1366h", "Portrait", "{1024, 1366}", "9.0"),
+              l_item("Default-Landscape-1366h", "Landscape", "{1024, 1366}", "9.0"),
+          ]
           if os.path.exists("Resources/Icon.png"):
               d["CFBundleIconFile"] = "Icon.png"
               d["CFBundleIconFiles"] = ["Icon.png", "Icon@2x.png"]
@@ -81,7 +128,6 @@ jobs:
           make package PROFILE=legacy FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
           rm -f XSCompat.c
           mv packages/*.ipa "$OUT_DIR/XShare-Legacy-iOS5-10-armv7.ipa"
-          unzip -l "$OUT_DIR/XShare-Legacy-iOS5-10-armv7.ipa"
 
       - name: Build Modern IPA (iOS 11-27, arm64)
         run: |
@@ -93,7 +139,6 @@ jobs:
           make clean
           make package PROFILE=modern FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
           mv packages/*.ipa "$OUT_DIR/XShare-Modern-iOS11-27-arm64.ipa"
-          unzip -l "$OUT_DIR/XShare-Modern-iOS11-27-arm64.ipa"
 
       - name: Upload iOS IPAs
         uses: actions/upload-artifact@v4
