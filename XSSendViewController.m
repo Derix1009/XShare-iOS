@@ -60,12 +60,10 @@
 - (void)applyTheme {
     XSThemePalette *pal = XSCurrentPalette(self.view);
     self.view.backgroundColor = pal.background; _scroll.backgroundColor = pal.background; _modeControl.tintColor = pal.accent;
+    [_modeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor whiteColor]} forState:UIControlStateSelected];
+    [_modeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: pal.text} forState:UIControlStateNormal];
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000
-    if ([_modeControl respondsToSelector:@selector(setSelectedSegmentTintColor:)]) {
-        _modeControl.selectedSegmentTintColor = pal.accent;
-        [_modeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor whiteColor]} forState:UIControlStateSelected];
-        [_modeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: pal.text} forState:UIControlStateNormal];
-    }
+    if ([_modeControl respondsToSelector:@selector(setSelectedSegmentTintColor:)]) _modeControl.selectedSegmentTintColor = pal.accent;
 #endif
     XSStyleCard(_sendCard, pal, NO, 22); XSStyleCard(_nearbyCard, pal, NO, 22); XSStyleCard(_receiveCard, pal, NO, 22); XSStyleCard(_progressCard, pal, YES, 20);
     XSStyleButton(_pickFilesBtn, pal, YES); XSStyleButton(_scanQrBtn, pal, NO); XSStyleButton(_manualQrBtn, pal, NO); XSStyleButton(_qrCopyBtn, pal, NO);
@@ -80,48 +78,66 @@
     for (NSUInteger i = 0; i < self.nearbyDevices.count; i++) {
         XSNearbyDevice *d = self.nearbyDevices[i];
         UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom]; row.tag = (NSInteger)i;
+        row.frame = CGRectMake(0, 0, 260, 48);
         [row addTarget:self action:@selector(nearbyRowTapped:) forControlEvents:UIControlEventTouchUpInside];
         XSStyleCard(row, pal, YES, 14);
-        UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(12,19,9,9)]; dot.backgroundColor = [UIColor colorWithRed:0.20 green:0.78 blue:0.35 alpha:1]; dot.layer.cornerRadius = 4.5f; dot.userInteractionEnabled = NO; [row addSubview:dot];
-        UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(28,6,480,18)]; lbl.font = [UIFont boldSystemFontOfSize:14]; lbl.textColor = pal.text; lbl.text = d.name; lbl.userInteractionEnabled = NO; [row addSubview:lbl];
-        UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(28,25,480,16)]; sub.font = [UIFont systemFontOfSize:11.5f]; sub.textColor = pal.subtext; sub.text = [NSString stringWithFormat:@"%@:%ld · Нажмите для отправки", d.host, (long)d.port]; sub.userInteractionEnabled = NO; [row addSubview:sub];
+        XSAttachPressAnimation(row);
+        UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(12, 19.5f, 9, 9)];
+        dot.backgroundColor = [UIColor colorWithRed:0.20 green:0.78 blue:0.35 alpha:1]; dot.layer.cornerRadius = 4.5f; dot.userInteractionEnabled = NO; [row addSubview:dot];
+        UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(28, 6, 220, 18)];
+        lbl.autoresizingMask = UIViewAutoresizingFlexibleWidth; lbl.font = [UIFont boldSystemFontOfSize:14]; lbl.textColor = pal.text; lbl.text = d.name; lbl.userInteractionEnabled = NO; [row addSubview:lbl];
+        UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(28, 25, 220, 16)];
+        sub.autoresizingMask = UIViewAutoresizingFlexibleWidth; sub.font = [UIFont systemFontOfSize:11.5f]; sub.textColor = pal.subtext;
+        sub.text = [NSString stringWithFormat:@"%@ · Нажмите для отправки", d.host]; sub.userInteractionEnabled = NO; [row addSubview:sub];
         [_nearbyCard addSubview:row]; [_nearbyButtons addObject:row];
     }
 }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    CGFloat w = self.view.bounds.size.width, topY = XSTopSafeInset(self) + 12.0f, botY = XSBottomSafeInset(self);
+    CGFloat w = self.view.bounds.size.width, topY = XSTopSafeInset(self) + 10.0f, botY = XSBottomSafeInset(self);
     CGFloat cw = MIN(620.0f, w - 32.0f), cx = (w - cw) / 2.0f;
-    _modeControl.frame = CGRectMake(cx, topY, cw, 34); CGFloat y = topY + 48.0f;
+    _modeControl.frame = CGRectMake(cx, topY, cw, 32); CGFloat y = topY + 42.0f;
     BOOL isRecv = (_modeControl.selectedSegmentIndex == 1);
     _sendCard.hidden = isRecv; _nearbyCard.hidden = isRecv; _receiveCard.hidden = !isRecv;
     if (!isRecv) {
-        _sendTitleLabel.frame = CGRectMake(16,16,cw-32,22); _sendInfoLabel.frame = CGRectMake(16,42,cw-32,38); _pickFilesBtn.frame = CGRectMake(16,88,cw-32,46);
-        CGFloat sh = _statusLabel.text.length > 0 ? 36 : 0; _statusLabel.frame = CGRectMake(16,142,cw-32,sh);
-        _sendCard.frame = CGRectMake(cx, y, cw, sh > 0 ? 186 : 150); y += _sendCard.frame.size.height + 14;
-        _nearbyHeaderLabel.frame = CGRectMake(16,14,cw-32,22); CGFloat ny = 44.0f;
-        if (_nearbyButtons.count == 0) { _nearbyEmptyLabel.hidden = NO; _nearbyEmptyLabel.frame = CGRectMake(16,ny,cw-32,38); ny += 46.0f; }
-        else { _nearbyEmptyLabel.hidden = YES; for (UIButton *row in _nearbyButtons) { row.frame = CGRectMake(14,ny,cw-28,48); ny += 56.0f; } }
-        CGFloat hw = (cw - 38.0f) / 2.0f; _scanQrBtn.frame = CGRectMake(14,ny+2,hw,40); _manualQrBtn.frame = CGRectMake(24+hw,ny+2,hw,40);
-        _nearbyCard.frame = CGRectMake(cx, y, cw, ny + 56); y += _nearbyCard.frame.size.height + 14;
+        _sendTitleLabel.frame = CGRectMake(16,14,cw-32,22); _sendInfoLabel.frame = CGRectMake(16,38,cw-32,36); _pickFilesBtn.frame = CGRectMake(16,80,cw-32,44);
+        CGFloat sh = _statusLabel.text.length > 0 ? 32 : 0; _statusLabel.frame = CGRectMake(16,130,cw-32,sh);
+        _sendCard.frame = CGRectMake(cx, y, cw, sh > 0 ? 168 : 136); y += _sendCard.frame.size.height + 12;
+        _nearbyHeaderLabel.frame = CGRectMake(16,12,cw-32,20); CGFloat ny = 38.0f;
+        if (_nearbyButtons.count == 0) { _nearbyEmptyLabel.hidden = NO; _nearbyEmptyLabel.frame = CGRectMake(16,ny,cw-32,36); ny += 42.0f; }
+        else { _nearbyEmptyLabel.hidden = YES; for (UIButton *row in _nearbyButtons) { row.frame = CGRectMake(14,ny,cw-28,48); ny += 54.0f; } }
+        CGFloat hw = (cw - 38.0f) / 2.0f; _scanQrBtn.frame = CGRectMake(14,ny+2,hw,38); _manualQrBtn.frame = CGRectMake(24+hw,ny+2,hw,38);
+        _nearbyCard.frame = CGRectMake(cx, y, cw, ny + 52); y += _nearbyCard.frame.size.height + 12;
     } else {
-        _recvTitleLabel.frame = CGRectMake(16,16,cw-32,22); CGFloat qrSize = MIN(220.0f, cw - 60.0f);
-        _qrImageView.frame = CGRectMake((cw-qrSize)/2.0f,48,qrSize,qrSize); _recvMetaLabel.frame = CGRectMake(16,58+qrSize,cw-32,22);
-        _recvHintLabel.frame = CGRectMake(16,84+qrSize,cw-32,36); _qrCopyBtn.frame = CGRectMake(16,128+qrSize,cw-32,42);
-        _receiveCard.frame = CGRectMake(cx, y, cw, 186 + qrSize); y += _receiveCard.frame.size.height + 14;
+        _recvTitleLabel.frame = CGRectMake(16,14,cw-32,22); CGFloat qrSize = MIN(210.0f, cw - 60.0f);
+        _qrImageView.frame = CGRectMake((cw-qrSize)/2.0f,46,qrSize,qrSize); _recvMetaLabel.frame = CGRectMake(16,56+qrSize,cw-32,22);
+        _recvHintLabel.frame = CGRectMake(16,82+qrSize,cw-32,36); _qrCopyBtn.frame = CGRectMake(16,124+qrSize,cw-32,42);
+        _receiveCard.frame = CGRectMake(cx, y, cw, 180 + qrSize); y += _receiveCard.frame.size.height + 12;
     }
     _progressCard.hidden = (self.transferProgress == nil);
     if (self.transferProgress) {
-        _progressCard.frame = CGRectMake(cx,y,cw,92); _progTitleLabel.frame = CGRectMake(16,12,cw-32,20);
-        _progressView.frame = CGRectMake(16,42,cw-32,8); _progBytesLabel.frame = CGRectMake(16,58,cw-32,18); y += 106;
+        _progressCard.frame = CGRectMake(cx,y,cw,90); _progTitleLabel.frame = CGRectMake(16,12,cw-32,20);
+        _progressView.frame = CGRectMake(16,40,cw-32,8); _progBytesLabel.frame = CGRectMake(16,56,cw-32,18); y += 102;
     }
-    _scroll.contentSize = CGSizeMake(w, y + botY + 24);
+    _scroll.contentSize = CGSizeMake(w, y + botY + 18);
 }
-- (void)modeChanged { [self.view setNeedsLayout]; [self refreshData]; }
+- (void)modeChanged {
+    BOOL isRecv = (_modeControl.selectedSegmentIndex == 1);
+    UIView *target = isRecv ? _receiveCard : _sendCard;
+    target.alpha = 0.0f;
+    [self.view setNeedsLayout];
+    [self.view layoutIfNeeded];
+    XSSpringAnimate(0.32, ^{
+        _receiveCard.alpha = isRecv ? 1.0f : 0.0f;
+        _sendCard.alpha = isRecv ? 0.0f : 1.0f;
+        _nearbyCard.alpha = isRecv ? 0.0f : 1.0f;
+    }, nil);
+    [self refreshData];
+}
 - (void)refreshData {
     _statusLabel.text = self.transferStatus ?: @"";
     if (self.invitation) {
-        UIImage *qr = XSGenerateQRImage([self.invitation toQrPayload], 220.0f);
+        UIImage *qr = XSGenerateQRImage([self.invitation toQrPayload], 210.0f);
         _qrImageView.image = qr; _qrImageView.hidden = (qr == nil);
         _recvMetaLabel.text = [NSString stringWithFormat:@"%@ · %@:%ld", self.invitation.deviceName, self.invitation.host, (long)self.invitation.port];
     } else { _qrImageView.hidden = YES; _recvMetaLabel.text = @"Нет подключения к Wi-Fi"; }

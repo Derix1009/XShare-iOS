@@ -7,16 +7,19 @@
 #import "XSChatViewController.h"
 #import "XSProfileViewController.h"
 
-@interface XSFloatingTabBarController : UITabBarController
-@property (nonatomic, strong) UIView *pillBar, *activeBubble;
+@interface XSFloatingTabBarController : UITabBarController <UITabBarControllerDelegate>
+@property (nonatomic, strong) UIView *pillBar, *activeBubble, *pillShine;
 @property (nonatomic, strong) UIVisualEffectView *blurView;
-@property (nonatomic, strong) NSMutableArray *tabButtons;
+@property (nonatomic, strong) NSMutableArray *tabButtons, *tabIcons, *tabLabels;
 - (void)applyTheme;
 @end
 
 @implementation XSFloatingTabBarController
 - (void)viewDidLoad {
-    [super viewDidLoad]; _tabButtons = [NSMutableArray array];
+    [super viewDidLoad];
+    self.delegate = self;
+    _tabButtons = [NSMutableArray array]; _tabIcons = [NSMutableArray array]; _tabLabels = [NSMutableArray array];
+
     _pillBar = [[UIView alloc] init]; _pillBar.layer.cornerRadius = 30.0f; _pillBar.layer.borderWidth = 1.0f; _pillBar.clipsToBounds = YES;
     Class bCls = NSClassFromString(@"UIVisualEffectView"), eCls = NSClassFromString(@"UIBlurEffect");
     if (bCls && eCls) {
@@ -24,16 +27,25 @@
         _blurView.frame = _pillBar.bounds; _blurView.autoresizingMask = UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
         [_pillBar addSubview:_blurView];
     }
-    _activeBubble = [[UIView alloc] init]; _activeBubble.layer.cornerRadius = 24.0f; [_pillBar addSubview:_activeBubble];
+    _pillShine = [[UIView alloc] init]; _pillShine.userInteractionEnabled = NO; [_pillBar addSubview:_pillShine];
+    _activeBubble = [[UIView alloc] init]; _activeBubble.layer.cornerRadius = 24.0f; _activeBubble.userInteractionEnabled = NO; [_pillBar addSubview:_activeBubble];
     [self.view addSubview:_pillBar];
 
     NSArray *titles = @[@"Отправка", @"Чат", @"Профиль"], *icons = @[XSTabIconSend(), XSTabIconChat(), XSTabIconProfile()];
     for (NSUInteger i = 0; i < 3; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom]; b.tag = (NSInteger)i;
-        UIImage *img = [icons[i] respondsToSelector:@selector(imageWithRenderingMode:)] ? [icons[i] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : icons[i];
-        [b setImage:img forState:UIControlStateNormal]; [b setTitle:titles[i] forState:UIControlStateNormal];
-        b.titleLabel.font = [UIFont systemFontOfSize:10.5f];
+        XSAttachPressAnimation(b);
         [b addTarget:self action:@selector(pillTabTapped:) forControlEvents:UIControlEventTouchUpInside];
+
+        UIImageView *iv = [[UIImageView alloc] init];
+        iv.contentMode = UIViewContentModeScaleAspectFit; iv.userInteractionEnabled = NO;
+        iv.image = [icons[i] respondsToSelector:@selector(imageWithRenderingMode:)] ? [icons[i] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : icons[i];
+        [b addSubview:iv]; [_tabIcons addObject:iv];
+
+        UILabel *lbl = [[UILabel alloc] init];
+        lbl.text = titles[i]; lbl.textAlignment = (NSTextAlignment)1; lbl.font = [UIFont systemFontOfSize:10.5f]; lbl.userInteractionEnabled = NO;
+        [b addSubview:lbl]; [_tabLabels addObject:lbl];
+
         [_pillBar addSubview:b]; [_tabButtons addObject:b];
     }
     [self applyTheme];
@@ -42,25 +54,50 @@
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
 - (void)viewSafeAreaInsetsDidChange { [super viewSafeAreaInsetsDidChange]; [self.view setNeedsLayout]; }
 #endif
-- (void)pillTabTapped:(UIButton *)s { self.selectedIndex = (NSUInteger)s.tag; [self updatePillAnimated:YES]; }
-- (void)setSelectedIndex:(NSUInteger)idx { [super setSelectedIndex:idx]; [self updatePillAnimated:NO]; }
-- (void)updatePillAnimated:(BOOL)anim {
+- (BOOL)tabBarController:(UITabBarController *)tbc shouldSelectViewController:(UIViewController *)vc {
+    if (![XSAppSettings shared].animationsEnabled || vc == self.selectedViewController) return YES;
+    UIView *fromV = self.selectedViewController.view, *toV = vc.view;
+    if (fromV && toV) [UIView transitionFromView:fromV toView:toV duration:0.20 options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowUserInteraction completion:nil];
+    return YES;
+}
+- (void)pillTabTapped:(UIButton *)s {
+    NSUInteger idx = (NSUInteger)s.tag;
+    if (idx < self.viewControllers.count && idx != self.selectedIndex) {
+        [self tabBarController:self shouldSelectViewController:self.viewControllers[idx]];
+    }
+    self.selectedIndex = idx;
+    [self updatePillAnimated:YES bounceIndex:idx];
+}
+- (void)setSelectedIndex:(NSUInteger)idx { [super setSelectedIndex:idx]; [self updatePillAnimated:NO bounceIndex:NSNotFound]; }
+- (void)updatePillAnimated:(BOOL)anim bounceIndex:(NSUInteger)bIdx {
     XSThemePalette *pal = XSCurrentPalette(self.view);
     void (^w)(void) = ^{
         for (NSUInteger i = 0; i < _tabButtons.count; i++) {
-            UIButton *b = _tabButtons[i]; BOOL sel = (i == self.selectedIndex);
-            UIColor *col = sel ? pal.accent : pal.subtext; b.tintColor = col; [b setTitleColor:col forState:UIControlStateNormal];
-            if (sel) _activeBubble.frame = CGRectInset(b.frame, 4, 4);
+            UIButton *b = _tabButtons[i]; UIImageView *iv = _tabIcons[i]; UILabel *lbl = _tabLabels[i];
+            BOOL sel = (i == self.selectedIndex);
+            UIColor *col = sel ? pal.accent : pal.subtext;
+            iv.tintColor = col; lbl.textColor = col;
+            lbl.font = sel ? [UIFont boldSystemFontOfSize:10.5f] : [UIFont systemFontOfSize:10.5f];
+            iv.transform = sel ? CGAffineTransformMakeScale(1.10f, 1.10f) : CGAffineTransformIdentity;
+            if (sel) _activeBubble.frame = CGRectInset(b.frame, 5, 5);
         }
     };
-    if (anim && [XSAppSettings shared].animationsEnabled) [UIView animateWithDuration:0.22 animations:w]; else w();
+    if (anim && [XSAppSettings shared].animationsEnabled) {
+        if (bIdx < _tabIcons.count) {
+            UIImageView *iv = _tabIcons[bIdx];
+            iv.transform = CGAffineTransformMakeScale(0.86f, 0.86f);
+        }
+        XSSpringAnimate(0.36, w, nil);
+    } else {
+        w();
+    }
 }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     XSThemePalette *pal = XSCurrentPalette(self.view); BOOL usePill = (pal.glass && !pal.ios6);
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
     for (UIViewController *vc in self.viewControllers) {
-        if ([vc respondsToSelector:@selector(setAdditionalSafeAreaInsets:)]) vc.additionalSafeAreaInsets = usePill ? UIEdgeInsetsMake(0, 0, 68.0f, 0) : UIEdgeInsetsZero;
+        if ([vc respondsToSelector:@selector(setAdditionalSafeAreaInsets:)]) vc.additionalSafeAreaInsets = usePill ? UIEdgeInsetsMake(0, 0, 72.0f, 0) : UIEdgeInsetsZero;
     }
 #endif
     self.tabBar.hidden = usePill; _pillBar.hidden = !usePill; if (!usePill) return;
@@ -70,17 +107,21 @@
 #endif
     CGFloat pillW = MIN(380.0f, w - 28.0f), pillY = h - MAX(12.0f, safeBot + 4.0f) - 60.0f;
     _pillBar.frame = CGRectMake((w - pillW) / 2.0f, pillY, pillW, 60.0f);
+    _pillShine.frame = CGRectMake(24, 1, pillW - 48, 1);
     CGFloat bw = pillW / 3.0f;
     for (NSUInteger i = 0; i < _tabButtons.count; i++) {
         UIButton *b = _tabButtons[i]; b.frame = CGRectMake(i * bw, 0, bw, 60.0f);
-        b.imageEdgeInsets = UIEdgeInsetsMake(-14, 0, 0, -48); b.titleEdgeInsets = UIEdgeInsetsMake(26, -24, 0, 0);
+        [_tabIcons[i] setFrame:CGRectMake((bw - 24.0f) / 2.0f, 9.0f, 24.0f, 24.0f)];
+        [_tabLabels[i] setFrame:CGRectMake(2.0f, 36.0f, bw - 4.0f, 15.0f)];
     }
-    [self updatePillAnimated:NO];
+    [self updatePillAnimated:NO bounceIndex:NSNotFound];
 }
 - (void)applyTheme {
     XSThemePalette *pal = XSCurrentPalette(self.view);
-    _pillBar.backgroundColor = pal.tabBarBg; _pillBar.layer.borderColor = pal.border.CGColor;
-    _activeBubble.backgroundColor = [pal.accent colorWithAlphaComponent:pal.dark ? 0.20 : 0.12];
+    _pillBar.backgroundColor = _blurView ? [pal.tabBarBg colorWithAlphaComponent:(pal.dark ? 0.35f : 0.45f)] : pal.tabBarBg;
+    _pillBar.layer.borderColor = pal.border.CGColor;
+    _pillShine.backgroundColor = [UIColor colorWithWhite:1.0 alpha:(pal.dark ? 0.16f : 0.60f)];
+    _activeBubble.backgroundColor = [pal.accent colorWithAlphaComponent:pal.dark ? 0.24f : 0.14f];
     if (_blurView) { Class eCls = NSClassFromString(@"UIBlurEffect"); if (eCls) _blurView.effect = [eCls effectWithStyle:(pal.dark ? 2 : 1)]; }
     self.tabBar.tintColor = pal.ios6 ? [UIColor colorWithRed:0.25 green:0.68 blue:1 alpha:1] : pal.accent;
     if ([self.tabBar respondsToSelector:@selector(setBarTintColor:)]) self.tabBar.barTintColor = pal.ios6 ? [UIColor colorWithWhite:0.08 alpha:1] : pal.navBar;

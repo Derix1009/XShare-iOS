@@ -49,12 +49,12 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
 @end
 
 @interface XSSettingsDetailVC : UITableViewController
-@property (nonatomic, assign) NSInteger mode;
+@property (nonatomic, assign) NSInteger mode; // 0=Theme, 1=Style, 2=Accent, 3=Extensions, 4=Optimization
 @end
 @implementation XSSettingsDetailVC
 - (instancetype)init { return [super initWithStyle:UITableViewStyleGrouped]; }
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.title = @[@"Тема", @"Стиль приложения", @"Акцентный цвет", @"Фильтр форматов"][self.mode];
+    [super viewDidLoad]; self.title = @[@"Тема", @"Стиль приложения", @"Акцентный цвет", @"Фильтр форматов", @"Оптимизация"][self.mode];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyTheme) name:XSThemeDidChangeNotification object:nil]; [self applyTheme];
 }
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
@@ -62,6 +62,7 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
 - (void)applyTheme { XSStyleGroupedTable(self.tableView, XSCurrentPalette(self.view)); [self.tableView reloadData]; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s {
     if (self.mode == 0 || self.mode == 1) return 3;
+    if (self.mode == 4) return 1;
     return self.mode == 2 ? (NSInteger)[XSAppSettings accentNames].count : (NSInteger)[XSAppSettings blockedExtensions].count;
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
@@ -71,7 +72,12 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
     if (self.mode == 0) { c.textLabel.text = @[@"Как на устройстве", @"Светлая", @"Тёмная"][ip.row]; if ((NSInteger)s.themeMode == ip.row) c.accessoryType = UITableViewCellAccessoryCheckmark; }
     else if (self.mode == 1) { c.textLabel.text = @[@"Классический", @"Liquid Glass (плавающий)", @"iOS 6 (Классика)"][ip.row]; if ((NSInteger)s.visualStyle == ip.row) c.accessoryType = UITableViewCellAccessoryCheckmark; }
     else if (self.mode == 2) { c.textLabel.text = [XSAppSettings accentNames][ip.row]; c.textLabel.textColor = [XSAppSettings accentColors][ip.row]; if (s.accentIndex == ip.row) c.accessoryType = UITableViewCellAccessoryCheckmark; }
-    else {
+    else if (self.mode == 4) {
+        c.textLabel.text = @"Плавные анимации Liquid Glass";
+        UISwitch *sw = [[UISwitch alloc] init]; sw.on = s.animationsEnabled;
+        if ([sw respondsToSelector:@selector(setOnTintColor:)]) sw.onTintColor = pal.accent;
+        [sw addTarget:self action:@selector(animToggled:) forControlEvents:UIControlEventValueChanged]; c.accessoryView = sw;
+    } else {
         NSString *ext = [XSAppSettings blockedExtensions][ip.row]; c.textLabel.text = [NSString stringWithFormat:@"Отключить передачу %@", ext];
         UISwitch *sw = [[UISwitch alloc] init]; sw.tag = ip.row; sw.on = [s isExtensionBlocked:ext];
         if ([sw respondsToSelector:@selector(setOnTintColor:)]) sw.onTintColor = pal.accent;
@@ -79,6 +85,7 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
     }
     return c;
 }
+- (void)animToggled:(UISwitch *)sw { [XSAppSettings shared].animationsEnabled = sw.on; }
 - (void)extToggled:(UISwitch *)sw { [[XSAppSettings shared] setExtension:[XSAppSettings blockedExtensions][sw.tag] blocked:sw.on]; }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [tv deselectRowAtIndexPath:ip animated:YES]; XSAppSettings *s = [XSAppSettings shared];
@@ -139,7 +146,7 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
 - (void)traitCollectionDidChange:(UITraitCollection *)p { [super traitCollectionDidChange:p]; [self applyTheme]; }
 - (void)applyTheme { XSStyleGroupedTable(self.tableView, XSCurrentPalette(self.view)); [self.tableView reloadData]; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s == 1 ? 4 : 1; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s == 1 ? 5 : 1; }
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return @[@"УСТРОЙСТВО", @"НАСТРОЙКИ", @"ИНФОРМАЦИЯ"][s]; }
 - (void)tableView:(UITableView *)tv willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
     if ([view isKindOfClass:[UITableViewHeaderFooterView class]]) ((UITableViewHeaderFooterView *)view).textLabel.textColor = XSCurrentPalette(self.view).subtext;
@@ -152,8 +159,8 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
         c.textLabel.text = XSHumanDeviceModel(); c.detailTextLabel.text = @"Принятые файлы (Documents/XShare)";
         UIImage *logo = [UIImage imageNamed:@"xshare_logo.png"]; if (logo) c.imageView.image = logo;
     } else if (ip.section == 1) {
-        c.textLabel.text = @[@"Тема", @"Стиль приложения", @"Акцентный цвет", @"Фильтр форматов"][ip.row];
-        c.detailTextLabel.text = @[@"Светлая, тёмная или системная", @"Классический, Liquid Glass или iOS 6", @"Цвет кнопок и выделений", @"Отключение типов файлов"][ip.row];
+        c.textLabel.text = @[@"Тема", @"Стиль приложения", @"Акцентный цвет", @"Фильтр форматов", @"Оптимизация"][ip.row];
+        c.detailTextLabel.text = @[@"Светлая, тёмная или системная", @"Классический, Liquid Glass или iOS 6", @"Цвет кнопок и выделений", @"Отключение типов файлов", @"Плавные анимации Liquid Glass"][ip.row];
     } else {
         c.textLabel.text = @"О приложении"; c.detailTextLabel.text = [NSString stringWithFormat:@"XShare · %@", XSAppVersionText()];
     }

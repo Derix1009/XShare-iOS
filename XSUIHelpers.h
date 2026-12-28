@@ -10,6 +10,8 @@ CGFloat XSTopSafeInset(UIViewController *vc);
 CGFloat XSBottomSafeInset(UIViewController *vc);
 void XSStyleCard(UIView *card, XSThemePalette *pal, BOOL emphasized, CGFloat radius);
 void XSStyleButton(UIButton *btn, XSThemePalette *pal, BOOL primary);
+void XSAttachPressAnimation(UIControl *control);
+void XSSpringAnimate(NSTimeInterval duration, void (^animations)(void), void (^completion)(BOOL finished));
 void XSApplyNavBarStyle(UINavigationBar *bar, XSThemePalette *pal);
 void XSApplyWindowTheme(UIWindow *win, XSThemePalette *pal);
 void XSShowAlert(UIViewController *vc, NSString *title, NSString *message);
