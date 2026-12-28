@@ -25,10 +25,11 @@ jobs:
           curl -sL "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-${ARCH}.tar.xz" | tar -xJf - -C "$THEOS/toolchain/"
 
           git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/theos-sdks
-          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS9.3.sdk
+          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS9.3.sdk iPhoneOS16.5.sdk
           mkdir -p "$THEOS/sdks"
-          rm -rf "$THEOS/sdks/iPhoneOS9.3.sdk"
+          rm -rf "$THEOS/sdks/iPhoneOS9.3.sdk" "$THEOS/sdks/iPhoneOS16.5.sdk"
           cp -a /tmp/theos-sdks/iPhoneOS9.3.sdk "$THEOS/sdks/"
+          cp -a /tmp/theos-sdks/iPhoneOS16.5.sdk "$THEOS/sdks/"
           rm -rf /tmp/theos-sdks
 
           if [ ! -f "$THEOS/sdks/iPhoneOS9.3.sdk/usr/lib/crt1.3.1.o" ]; then
@@ -36,7 +37,6 @@ jobs:
             "$THEOS/toolchain/linux/iphone/bin/clang" -target armv7-apple-ios5.0 -marm -c /tmp/crt1.s -o "$THEOS/sdks/iPhoneOS9.3.sdk/usr/lib/crt1.3.1.o"
           fi
 
-          "$THEOS/bin/install-sdk" iPhoneOS16.5
           ls -la "$THEOS/sdks"
 
       - name: Build Legacy IPA (iOS 5-10, armv7)
