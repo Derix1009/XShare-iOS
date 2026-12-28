@@ -1,6 +1,8 @@
 #import "XSSendViewController.h"
 #import "XSUIHelpers.h"
 #import "XSTransfer.h"
+#import "XSPhotoPicker.h"
+#import <dlfcn.h>
 
 @interface XSSendViewController () <UINavigationControllerDelegate, UIImagePickerControllerDelegate, UIDocumentPickerDelegate, UIActionSheetDelegate>
 @property (nonatomic, strong) UIScrollView *scroll;
@@ -18,13 +20,19 @@
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = @"Отправка"; _nearbyButtons = [NSMutableArray array];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyTheme) name:XSThemeDidChangeNotification object:nil];
-    _scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds]; _scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight; [self.view addSubview:_scroll];
+    if ([self respondsToSelector:@selector(setAutomaticallyAdjustsScrollViewInsets:)]) self.automaticallyAdjustsScrollViewInsets = NO;
+
+    _scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds]; _scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
+    if ([_scroll respondsToSelector:@selector(setContentInsetAdjustmentBehavior:)]) _scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+#endif
+    [self.view addSubview:_scroll];
     _modeControl = [[UISegmentedControl alloc] initWithItems:@[@"Отправить", @"Получить"]]; _modeControl.selectedSegmentIndex = 0;
     [_modeControl addTarget:self action:@selector(modeChanged) forControlEvents:UIControlEventValueChanged]; [_scroll addSubview:_modeControl];
 
     _sendCard = [[UIView alloc] init];
     _sendTitleLabel = [[UILabel alloc] init]; _sendTitleLabel.font = [UIFont boldSystemFontOfSize:17]; _sendTitleLabel.text = @"Поделитесь файлами"; [_sendCard addSubview:_sendTitleLabel];
-    _sendInfoLabel = [[UILabel alloc] init]; _sendInfoLabel.numberOfLines = 0; _sendInfoLabel.font = [UIFont systemFontOfSize:13.5f]; _sendInfoLabel.text = @"Фото, видео, документы или файлы из папки XShare по локальной сети Wi-Fi."; [_sendCard addSubview:_sendInfoLabel];
+    _sendInfoLabel = [[UILabel alloc] init]; _sendInfoLabel.numberOfLines = 0; _sendInfoLabel.font = [UIFont systemFontOfSize:13.5f]; _sendInfoLabel.text = @"Фото (до 10 за раз), видео, документы или файлы из папки XShare по локальной сети Wi-Fi."; [_sendCard addSubview:_sendInfoLabel];
     _pickFilesBtn = [UIButton buttonWithType:UIButtonTypeCustom]; [_pickFilesBtn setTitle:@"Выбрать файлы" forState:UIControlStateNormal]; [_pickFilesBtn addTarget:self action:@selector(pickFilesTapped) forControlEvents:UIControlEventTouchUpInside]; [_sendCard addSubview:_pickFilesBtn];
     _statusLabel = [[UILabel alloc] init]; _statusLabel.numberOfLines = 0; _statusLabel.font = [UIFont systemFontOfSize:12.5f]; [_sendCard addSubview:_statusLabel];
     [_scroll addSubview:_sendCard];
@@ -62,6 +70,12 @@
     self.view.backgroundColor = pal.background; _scroll.backgroundColor = pal.background; _modeControl.tintColor = pal.accent;
     [_modeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: [UIColor whiteColor]} forState:UIControlStateSelected];
     [_modeControl setTitleTextAttributes:@{NSForegroundColorAttributeName: pal.text} forState:UIControlStateNormal];
+    if (!pal.ios6) {
+        _modeControl.layer.cornerRadius = 14.0f; _modeControl.clipsToBounds = YES;
+        _modeControl.layer.borderWidth = 1.0f; _modeControl.layer.borderColor = pal.border.CGColor;
+    } else {
+        _modeControl.layer.cornerRadius = 0.0f; _modeControl.layer.borderWidth = 0.0f;
+    }
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000
     if ([_modeControl respondsToSelector:@selector(setSelectedSegmentTintColor:)]) _modeControl.selectedSegmentTintColor = pal.accent;
 #endif
@@ -80,8 +94,7 @@
         UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom]; row.tag = (NSInteger)i;
         row.frame = CGRectMake(0, 0, 260, 48);
         [row addTarget:self action:@selector(nearbyRowTapped:) forControlEvents:UIControlEventTouchUpInside];
-        XSStyleCard(row, pal, YES, 14);
-        XSAttachPressAnimation(row);
+        XSStyleCard(row, pal, YES, 14); XSAttachPressAnimation(row);
         UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(12, 19.5f, 9, 9)];
         dot.backgroundColor = [UIColor colorWithRed:0.20 green:0.78 blue:0.35 alpha:1]; dot.layer.cornerRadius = 4.5f; dot.userInteractionEnabled = NO; [row addSubview:dot];
         UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(28, 6, 220, 18)];
@@ -94,9 +107,9 @@
 }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    CGFloat w = self.view.bounds.size.width, topY = XSTopSafeInset(self) + 10.0f, botY = XSBottomSafeInset(self);
+    CGFloat w = self.view.bounds.size.width, topY = XSTopSafeInset(self) + 12.0f, botY = XSBottomSafeInset(self);
     CGFloat cw = MIN(620.0f, w - 32.0f), cx = (w - cw) / 2.0f;
-    _modeControl.frame = CGRectMake(cx, topY, cw, 32); CGFloat y = topY + 42.0f;
+    _modeControl.frame = CGRectMake(cx, topY, cw, 34); CGFloat y = topY + 46.0f;
     BOOL isRecv = (_modeControl.selectedSegmentIndex == 1);
     _sendCard.hidden = isRecv; _nearbyCard.hidden = isRecv; _receiveCard.hidden = !isRecv;
     if (!isRecv) {
@@ -123,15 +136,9 @@
 }
 - (void)modeChanged {
     BOOL isRecv = (_modeControl.selectedSegmentIndex == 1);
-    UIView *target = isRecv ? _receiveCard : _sendCard;
-    target.alpha = 0.0f;
-    [self.view setNeedsLayout];
-    [self.view layoutIfNeeded];
-    XSSpringAnimate(0.32, ^{
-        _receiveCard.alpha = isRecv ? 1.0f : 0.0f;
-        _sendCard.alpha = isRecv ? 0.0f : 1.0f;
-        _nearbyCard.alpha = isRecv ? 0.0f : 1.0f;
-    }, nil);
+    (isRecv ? _receiveCard : _sendCard).alpha = 0.0f;
+    [self.view setNeedsLayout]; [self.view layoutIfNeeded];
+    XSSpringAnimate(0.32, ^{ _receiveCard.alpha = isRecv ? 1 : 0; _sendCard.alpha = isRecv ? 0 : 1; _nearbyCard.alpha = isRecv ? 0 : 1; }, nil);
     [self refreshData];
 }
 - (void)refreshData {
@@ -157,8 +164,8 @@
     Class alertCls = NSClassFromString(@"UIAlertController");
     if (alertCls) {
         id ac = [alertCls alertControllerWithTitle:@"Выберите файлы" message:nil preferredStyle:0]; Class actCls = NSClassFromString(@"UIAlertAction");
+        [ac addAction:[actCls actionWithTitle:@"Фото и видео (до 10)" style:0 handler:^(id a) { [self openPhotoPicker]; }]];
         if (hasDoc) [ac addAction:[actCls actionWithTitle:@"Файлы (iCloud / На устройстве)" style:0 handler:^(id a) { [self openDocPicker]; }]];
-        [ac addAction:[actCls actionWithTitle:@"Фото и видео" style:0 handler:^(id a) { [self openPhotoPicker]; }]];
         [ac addAction:[actCls actionWithTitle:@"Из папки XShare" style:0 handler:^(id a) { [self openReceivedFolderPicker]; }]];
         [ac addAction:[actCls actionWithTitle:@"Отмена" style:1 handler:^(id a) {}]];
         if ([ac respondsToSelector:@selector(popoverPresentationController)]) { UIPopoverPresentationController *pop = [ac popoverPresentationController]; pop.sourceView = _pickFilesBtn; pop.sourceRect = _pickFilesBtn.bounds; }
@@ -177,6 +184,15 @@
     [self presentViewController:dp animated:YES completion:nil];
 }
 - (void)openPhotoPicker {
+    dlopen("/System/Library/Frameworks/Photos.framework/Photos", RTLD_LAZY);
+    if (NSClassFromString(@"PHPhotoLibrary")) {
+        XSMultiPhotoPickerVC *mp = [[XSMultiPhotoPickerVC alloc] init];
+        mp.maxSelection = 10;
+        __weak typeof(self) ws = self;
+        mp.onPickedFiles = ^(NSArray *files) { [ws handlePickedFiles:files]; };
+        [self presentViewController:[[UINavigationController alloc] initWithRootViewController:mp] animated:YES completion:nil];
+        return;
+    }
     if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypePhotoLibrary]) return;
     UIImagePickerController *ip = [[UIImagePickerController alloc] init]; ip.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
     ip.mediaTypes = [UIImagePickerController availableMediaTypesForSourceType:UIImagePickerControllerSourceTypePhotoLibrary]; ip.delegate = self;

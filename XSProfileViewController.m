@@ -12,6 +12,15 @@ static NSString *XSAppVersionText(void) {
 static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
     tv.backgroundColor = pal.background; tv.backgroundView = nil; tv.separatorColor = pal.separator;
 }
+static UIImage *XSRoundedLogo(UIImage *src, CGFloat sz) {
+    if (!src) return nil;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(sz, sz), NO, 0.0f);
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, sz, sz) cornerRadius:10.0f] addClip];
+    [src drawInRect:CGRectMake(-2, -2, sz + 4, sz + 4)];
+    UIImage *res = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return res;
+}
 
 @interface XSReceivedFilesVC : UITableViewController
 @end
@@ -49,7 +58,7 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
 @end
 
 @interface XSSettingsDetailVC : UITableViewController
-@property (nonatomic, assign) NSInteger mode; // 0=Theme, 1=Style, 2=Accent, 3=Extensions, 4=Optimization
+@property (nonatomic, assign) NSInteger mode;
 @end
 @implementation XSSettingsDetailVC
 - (instancetype)init { return [super initWithStyle:UITableViewStyleGrouped]; }
@@ -157,7 +166,7 @@ static void XSStyleGroupedTable(UITableView *tv, XSThemePalette *pal) {
     c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; c.imageView.image = nil;
     if (ip.section == 0) {
         c.textLabel.text = XSHumanDeviceModel(); c.detailTextLabel.text = @"Принятые файлы (Documents/XShare)";
-        UIImage *logo = [UIImage imageNamed:@"xshare_logo.png"]; if (logo) c.imageView.image = logo;
+        c.imageView.image = XSRoundedLogo([UIImage imageNamed:@"xshare_logo.png"], 40.0f);
     } else if (ip.section == 1) {
         c.textLabel.text = @[@"Тема", @"Стиль приложения", @"Акцентный цвет", @"Фильтр форматов", @"Оптимизация"][ip.row];
         c.detailTextLabel.text = @[@"Светлая, тёмная или системная", @"Классический, Liquid Glass или iOS 6", @"Цвет кнопок и выделений", @"Отключение типов файлов", @"Плавные анимации Liquid Glass"][ip.row];

@@ -55,11 +55,20 @@
 @implementation XSChatViewController
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = @"Чат";
+    if ([self respondsToSelector:@selector(setAutomaticallyAdjustsScrollViewInsets:)]) self.automaticallyAdjustsScrollViewInsets = NO;
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applyTheme) name:XSThemeDidChangeNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(kbChanged:) name:UIKeyboardWillShowNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(kbChanged:) name:UIKeyboardWillHideNotification object:nil];
-    _peersScroll = [[UIScrollView alloc] init]; _peersScroll.showsHorizontalScrollIndicator = NO; [self.view addSubview:_peersScroll];
-    _table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain]; _table.dataSource = self; _table.delegate = self; _table.separatorStyle = UITableViewCellSeparatorStyleNone; _table.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag; [self.view addSubview:_table];
+    _peersScroll = [[UIScrollView alloc] init]; _peersScroll.showsHorizontalScrollIndicator = NO;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
+    if ([_peersScroll respondsToSelector:@selector(setContentInsetAdjustmentBehavior:)]) _peersScroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+#endif
+    [self.view addSubview:_peersScroll];
+    _table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain]; _table.dataSource = self; _table.delegate = self; _table.separatorStyle = UITableViewCellSeparatorStyleNone; _table.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
+    if ([_table respondsToSelector:@selector(setContentInsetAdjustmentBehavior:)]) _table.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+#endif
+    [self.view addSubview:_table];
     _inputBar = [[UIView alloc] init]; _inputField = [[UITextField alloc] init]; _inputField.returnKeyType = UIReturnKeySend; _inputField.delegate = self; [_inputBar addSubview:_inputField];
     _sendBtn = [UIButton buttonWithType:UIButtonTypeCustom]; [_sendBtn setTitle:@"↑" forState:UIControlStateNormal]; [_sendBtn addTarget:self action:@selector(sendTapped) forControlEvents:UIControlEventTouchUpInside]; [_inputBar addSubview:_sendBtn];
     [self.view addSubview:_inputBar]; [self applyTheme]; [self refreshData];
