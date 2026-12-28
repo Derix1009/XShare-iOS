@@ -15,7 +15,7 @@ jobs:
       - name: Install dependencies, Theos & SDKs
         run: |
           sudo apt-get update
-          sudo apt-get install -y zip unzip curl git make perl python3 xz-utils libtinfo6
+          sudo apt-get install -y zip unzip curl git make perl python3 python3-pil xz-utils libtinfo6
           export THEOS="$HOME/theos"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
 
@@ -43,12 +43,20 @@ jobs:
           if [ -f "iOS/Makefile" ]; then cd iOS; fi
           python3 -c '
           import os, shutil, plistlib, struct, zlib
+          from PIL import Image
           os.makedirs("Resources", exist_ok=True)
           if os.path.exists("Info.plist") and not os.path.exists("Resources/Info.plist"): shutil.copy2("Info.plist", "Resources/Info.plist")
           if os.path.exists("xshare_logo.png") and not os.path.exists("Resources/xshare_logo.png"): shutil.copy2("xshare_logo.png", "Resources/xshare_logo.png")
           if os.path.exists("Resources/xshare_logo.png"):
-              shutil.copy2("Resources/xshare_logo.png", "Resources/Icon.png")
-              shutil.copy2("Resources/xshare_logo.png", "Resources/Icon@2x.png")
+              im = Image.open("Resources/xshare_logo.png").convert("RGBA")
+              w, h = im.size
+              m = int(min(w, h) * 0.11)
+              cropped = im.crop((m, m, w - m, h - m)).resize((180, 180), Image.LANCZOS)
+              bg = Image.new("RGB", (180, 180), (15, 18, 28))
+              bg.paste(cropped, (0, 0), cropped)
+              bg.save("Resources/Icon@2x.png")
+              bg.resize((120, 120), Image.LANCZOS).save("Resources/Icon.png")
+              bg.resize((120, 120), Image.LANCZOS).save("Resources/xshare_logo.png")
           open("Resources/PkgInfo", "wb").write(b"APPL????")
 
           def chunk(tag, data):
@@ -124,6 +132,7 @@ jobs:
           if [ -f "iOS/Makefile" ]; then cd iOS; fi
           python3 -c 'import plistlib; p="Resources/Info.plist"; d=plistlib.load(open(p,"rb")); d["CFBundleShortVersionString"]="1.0.0-arm7"; plistlib.dump(d,open(p,"wb"),fmt=plistlib.FMT_XML)'
           printf '#include <stddef.h>\nvoid *memset(void *b,int c,size_t l){volatile unsigned char *p=(volatile unsigned char *)b;unsigned char v=(unsigned char)c;while(l--)*p++=v;return b;}\nvoid *memcpy(void *d,const void *s,size_t n){volatile unsigned char *a=(volatile unsigned char *)d;const volatile unsigned char *b=(const volatile unsigned char *)s;while(n--)*a++=*b++;return d;}\nvoid *memmove(void *d,const void *s,size_t n){volatile unsigned char *a=(volatile unsigned char *)d;const volatile unsigned char *b=(const volatile unsigned char *)s;if(a<b){while(n--)*a++=*b++;}else if(a>b){a+=n;b+=n;while(n--)*--a=*--b;}return d;}\nint memcmp(const void *s1,const void *s2,size_t n){const unsigned char *a=(const unsigned char *)s1,*b=(const unsigned char *)s2;while(n--){if(*a!=*b)return *a-*b;a++;b++;}return 0;}\nvoid bzero(void *s,size_t n){memset(s,0,n);}\n' > XSCompat.c
+          make clean
           make package PROFILE=legacy FINALPACKAGE=1 PACKAGE_FORMAT=ipa STRIP=0
           rm -f XSCompat.c
           mv packages/*.ipa "$OUT_DIR/XShare-Legacy-iOS5-10-armv7.ipa"
