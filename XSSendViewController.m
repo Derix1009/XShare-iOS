@@ -1,14 +1,13 @@
 #import "XSSendViewController.h"
 #import "XSUIHelpers.h"
 #import "XSTransfer.h"
-#import <MobileCoreServices/MobileCoreServices.h>
 
 @interface XSSendViewController () <UINavigationControllerDelegate, UIImagePickerControllerDelegate, UIDocumentPickerDelegate, UIActionSheetDelegate>
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) UISegmentedControl *modeControl;
 @property (nonatomic, strong) UIView *sendCard, *receiveCard, *progressCard;
 @property (nonatomic, strong) UILabel *sendInfoLabel, *statusLabel, *recvTitleLabel, *recvMetaLabel, *nearbyCountLabel, *progTitleLabel, *progBytesLabel;
-@property (nonatomic, strong) UIButton *pickFilesBtn, *copyQrBtn;
+@property (nonatomic, strong) UIButton *pickFilesBtn, *qrCopyBtn;
 @property (nonatomic, strong) UIImageView *qrImageView;
 @property (nonatomic, strong) UIProgressView *progressView;
 @property (nonatomic, strong) NSArray *selectedFiles;
@@ -68,10 +67,10 @@
     _recvMetaLabel.textAlignment = (NSTextAlignment)1;
     [_receiveCard addSubview:_recvMetaLabel];
 
-    _copyQrBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    [_copyQrBtn setTitle:@"Скопировать код подключения" forState:UIControlStateNormal];
-    [_copyQrBtn addTarget:self action:@selector(copyQrPayload) forControlEvents:UIControlEventTouchUpInside];
-    [_receiveCard addSubview:_copyQrBtn];
+    _qrCopyBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    [_qrCopyBtn setTitle:@"Скопировать код подключения" forState:UIControlStateNormal];
+    [_qrCopyBtn addTarget:self action:@selector(copyQrPayload) forControlEvents:UIControlEventTouchUpInside];
+    [_receiveCard addSubview:_qrCopyBtn];
 
     _nearbyCountLabel = [[UILabel alloc] init];
     _nearbyCountLabel.font = [UIFont systemFontOfSize:12];
@@ -109,7 +108,7 @@
     XSStyleCard(_receiveCard, pal, NO, 22);
     XSStyleCard(_progressCard, pal, YES, 20);
     XSStyleButton(_pickFilesBtn, pal, YES);
-    XSStyleButton(_copyQrBtn, pal, NO);
+    XSStyleButton(_qrCopyBtn, pal, NO);
     _sendInfoLabel.textColor = pal.text;
     _statusLabel.textColor = pal.subtext;
     _recvTitleLabel.textColor = pal.text;
@@ -155,7 +154,7 @@
         CGFloat qrSize = MIN(200.0f, cw - 60.0f);
         _qrImageView.frame = CGRectMake((cw - qrSize) / 2.0f, 52, qrSize, qrSize);
         _recvMetaLabel.frame = CGRectMake(16, 62 + qrSize, cw - 32, 38);
-        _copyQrBtn.frame = CGRectMake(16, 108 + qrSize, cw - 32, 42);
+        _qrCopyBtn.frame = CGRectMake(16, 108 + qrSize, cw - 32, 42);
         _nearbyCountLabel.frame = CGRectMake(16, 158 + qrSize, cw - 32, 20);
         _receiveCard.frame = CGRectMake(16, y, cw, 192 + qrSize);
         y += _receiveCard.frame.size.height + 16;
@@ -218,7 +217,7 @@
         }
         [ac addAction:[actCls actionWithTitle:@"Фото и видео" style:0 handler:^(id a) { [self openPhotoPicker]; }]];
         [ac addAction:[actCls actionWithTitle:@"Из папки XShare" style:0 handler:^(id a) { [self openReceivedFolderPicker]; }]];
-        [ac addAction:[actCls actionWithTitle:@"Отмена" style:1 handler:nil]];
+        [ac addAction:[actCls actionWithTitle:@"Отмена" style:1 handler:^(id a) {}]];
         if ([ac respondsToSelector:@selector(popoverPresentationController)]) {
             UIPopoverPresentationController *pop = [ac popoverPresentationController];
             pop.sourceView = _pickFilesBtn; pop.sourceRect = _pickFilesBtn.bounds;
@@ -238,7 +237,7 @@
 - (void)openDocPicker {
     Class cls = NSClassFromString(@"UIDocumentPickerViewController");
     if (!cls) return;
-    UIDocumentPickerViewController *dp = [[cls alloc] initWithDocumentTypes:@[(NSString *)kUTTypeItem] inMode:UIDocumentPickerModeImport];
+    UIDocumentPickerViewController *dp = [[cls alloc] initWithDocumentTypes:@[@"public.item"] inMode:UIDocumentPickerModeImport];
     dp.delegate = self;
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
     if ([dp respondsToSelector:@selector(setAllowsMultipleSelection:)]) dp.allowsMultipleSelection = YES;
@@ -342,7 +341,7 @@
             NSString *t = [NSString stringWithFormat:@"%@ (%@)", dev.name, dev.host];
             [ac addAction:[actCls actionWithTitle:t style:0 handler:^(id a) { [self sendSelectedToDevice:dev]; }]];
         }
-        [ac addAction:[actCls actionWithTitle:@"Отмена" style:1 handler:nil]];
+        [ac addAction:[actCls actionWithTitle:@"Отмена" style:1 handler:^(id a) {}]];
         [self presentViewController:ac animated:YES completion:nil];
     } else {
         if (self.nearbyDevices.count > 0) {
@@ -377,7 +376,7 @@
     id ac = [alertCls alertControllerWithTitle:@"Подключение по ссылке" message:@"Вставьте ссылку xshare://pair?..." preferredStyle:1];
     [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"xshare://pair?..."; }];
     Class actCls = NSClassFromString(@"UIAlertAction");
-    [ac addAction:[actCls actionWithTitle:@"Отмена" style:1 handler:nil]];
+    [ac addAction:[actCls actionWithTitle:@"Отмена" style:1 handler:^(id a) {}]];
     [ac addAction:[actCls actionWithTitle:@"Отправить" style:0 handler:^(id a) {
         UITextField *tf = [[ac textFields] firstObject];
         NSError *err = nil;

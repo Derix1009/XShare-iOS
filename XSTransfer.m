@@ -266,24 +266,30 @@ static NSString *XSCreateUniqueFilePath(NSString *dir, NSString *originalName) {
 
 - (void)handleClientFd:(int)fd peerHost:(NSString *)peerHost {
     [_lock lock]; _activeClientFd = fd; [_lock unlock];
+    [self processClientFd:fd peerHost:peerHost];
+    [_lock lock]; if (_activeClientFd == fd) _activeClientFd = -1; [_lock unlock];
+    close(fd);
+}
+
+- (void)processClientFd:(int)fd peerHost:(NSString *)peerHost {
     XSConfigureSocket(fd, 120);
 
     int32_t magic = 0; NSString *token = nil;
     if (!XSReadInt32(fd, &magic) || magic != XSProtocolMagic || !XSReadJavaUTF(fd, &token)) {
-        [self postError:@"Неизвестный формат передачи"]; goto cleanup;
+        [self postError:@"Неизвестный формат передачи"]; return;
     }
     if (![token isEqualToString:_pairingToken] || _stopping) {
-        XSWriteBool(fd, NO); XSWriteJavaUTF(fd, @"QR-код недействителен или устарел"); goto cleanup;
+        XSWriteBool(fd, NO); XSWriteJavaUTF(fd, @"QR-код недействителен или устарел"); return;
     }
     int32_t reqType = 0;
-    if (!XSReadInt32(fd, &reqType)) goto cleanup;
+    if (!XSReadInt32(fd, &reqType)) return;
 
     if (reqType == XSReqChatMessage) {
         NSString *sender = nil, *text = nil;
-        if (!XSReadJavaUTF(fd, &sender) || !XSReadJavaUTF(fd, &text)) goto cleanup;
+        if (!XSReadJavaUTF(fd, &sender) || !XSReadJavaUTF(fd, &text)) return;
         text = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (text.length == 0 || (NSInteger)text.length > XSMaxChatMessageLength) {
-            XSWriteBool(fd, NO); XSWriteJavaUTF(fd, @"Некорректное сообщение"); goto cleanup;
+            XSWriteBool(fd, NO); XSWriteJavaUTF(fd, @"Некорректное сообщение"); return;
         }
         if (sender.length > 100) sender = [sender substringToIndex:100];
         XSWriteBool(fd, YES); XSWriteJavaUTF(fd, @"Сообщение доставлено");
@@ -292,23 +298,23 @@ static NSString *XSCreateUniqueFilePath(NSString *dir, NSString *originalName) {
         msg.text = text; msg.outgoing = NO; msg.timestamp = [NSDate date];
         void (^cb)(XSChatMessage *) = self.onIncomingChat;
         if (cb) dispatch_async(dispatch_get_main_queue(), ^{ cb(msg); });
-        goto cleanup;
+        return;
     }
-    if (reqType != XSReqFileTransfer) { [self postError:@"Неизвестный запрос"]; goto cleanup; }
+    if (reqType != XSReqFileTransfer) { [self postError:@"Неизвестный запрос"]; return; }
 
     NSString *sender = nil; int32_t fileCount = 0;
-    if (!XSReadJavaUTF(fd, &sender) || !XSReadInt32(fd, &fileCount)) goto cleanup;
+    if (!XSReadJavaUTF(fd, &sender) || !XSReadInt32(fd, &fileCount)) return;
     if (sender.length > 100) sender = [sender substringToIndex:100];
-    if (fileCount < 1 || fileCount > XSMaxFileCount) { [self postError:@"Неверное число файлов"]; goto cleanup; }
+    if (fileCount < 1 || fileCount > XSMaxFileCount) { [self postError:@"Неверное число файлов"]; return; }
 
     NSMutableArray *files = [NSMutableArray arrayWithCapacity:fileCount];
     int64_t totalBytes = 0;
     for (int32_t i = 0; i < fileCount; i++) {
         NSString *rawName = nil; int64_t size = 0;
-        if (!XSReadJavaUTF(fd, &rawName) || !XSReadInt64(fd, &size)) goto cleanup;
-        if (size < 0 || size > XSMaxFileSizeBytes) { [self postError:@"Недопустимый размер файла"]; goto cleanup; }
+        if (!XSReadJavaUTF(fd, &rawName) || !XSReadInt64(fd, &size)) return;
+        if (size < 0 || size > XSMaxFileSizeBytes) { [self postError:@"Недопустимый размер файла"]; return; }
         totalBytes += size;
-        if (totalBytes > XSMaxTotalSizeBytes) { [self postError:@"Размер передачи слишком велик"]; goto cleanup; }
+        if (totalBytes > XSMaxTotalSizeBytes) { [self postError:@"Размер передачи слишком велик"]; return; }
         XSTransferFileInfo *info = [[XSTransferFileInfo alloc] init];
         info.name = XSSafeFileName(rawName); info.sizeBytes = size;
         [files addObject:info];
@@ -329,7 +335,7 @@ static NSString *XSCreateUniqueFilePath(NSString *dir, NSString *originalName) {
     if (!XSWriteBool(fd, accepted) || !accepted) {
         void (^compCb)(NSString *, BOOL) = self.onComplete;
         if (compCb) dispatch_async(dispatch_get_main_queue(), ^{ compCb(@"Передача отклонена", NO); });
-        goto cleanup;
+        return;
     }
 
     NSString *destDir = XSReceivedDirectoryPath();
@@ -338,7 +344,7 @@ static NSString *XSCreateUniqueFilePath(NSString *dir, NSString *originalName) {
     for (XSTransferFileInfo *file in files) {
         NSString *destPath = XSCreateUniqueFilePath(destDir, file.name);
         int outFd = open([destPath fileSystemRepresentation], O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (outFd < 0) { free(buf); [self postError:@"Не удалось создать файл"]; goto cleanup; }
+        if (outFd < 0) { free(buf); [self postError:@"Не удалось создать файл"]; return; }
         int64_t remaining = file.sizeBytes; BOOL ok = YES;
         while (remaining > 0) {
             ssize_t n = recv(fd, buf, (size_t)MIN((int64_t)XSCopyBufferSize, remaining), 0);
@@ -360,18 +366,13 @@ static NSString *XSCreateUniqueFilePath(NSString *dir, NSString *originalName) {
             }
         }
         close(outFd);
-        if (!ok) { unlink([destPath fileSystemRepresentation]); free(buf); [self postError:@"Разрыв соединения при приёме"]; goto cleanup; }
+        if (!ok) { unlink([destPath fileSystemRepresentation]); free(buf); [self postError:@"Разрыв соединения при приёме"]; return; }
         XSWriteBool(fd, YES);
         XSWriteJavaUTF(fd, [NSString stringWithFormat:@"XShare/%@", [destPath lastPathComponent]]);
     }
     free(buf);
-    {
-        void (^compCb)(NSString *, BOOL) = self.onComplete;
-        if (compCb) dispatch_async(dispatch_get_main_queue(), ^{ compCb(@"Файлы сохранены в XShare", YES); });
-    }
-cleanup:
-    [_lock lock]; if (_activeClientFd == fd) _activeClientFd = -1; [_lock unlock];
-    close(fd);
+    void (^compCb)(NSString *, BOOL) = self.onComplete;
+    if (compCb) dispatch_async(dispatch_get_main_queue(), ^{ compCb(@"Файлы сохранены в XShare", YES); });
 }
 
 + (BOOL)sendChatMessage:(NSString *)message senderName:(NSString *)senderName toDevice:(XSNearbyDevice *)device error:(NSError **)error {
