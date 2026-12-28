@@ -1,4 +1,4 @@
-![Uploading 1798469701589.jpg…]()
+<img width="1344" height="756" alt="banner-xshare-ios" src="https://github.com/user-attachments/assets/062129be-0e30-48c9-9da3-2e7a502e212d" />
 # XShare for iOS
 
 Клиент локального файлообменника и чата **XShare** (`com.derix.xshare`) для устройств Apple на базе **iOS 5 – iOS 27**, полностью совместимый по сети с [XShare для Android и Windows](https://github.com/Derix1009/XShare).
