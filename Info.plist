@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+<key>CFBundleDevelopmentRegion</key>
+<string>en</string>
+<key>CFBundleDisplayName</key>
+<string>XShare</string>
+<key>CFBundleExecutable</key>
+<string>XShare</string>
+<key>CFBundleIdentifier</key>
+<string>com.derix.xshare</string>
+<key>CFBundleInfoDictionaryVersion</key>
+<string>6.0</string>
+<key>CFBundleName</key>
+<string>XShare</string>
+<key>CFBundlePackageType</key>
+<string>APPL</string>
+<key>CFBundleShortVersionString</key>
+<string>1.1.0</string>
+<key>CFBundleVersion</key>
+<string>1</string>
+<key>LSRequiresIPhoneOS</key>
+<true/>
+<key>MinimumOSVersion</key>
+<string>5.0</string>
+<key>UIDeviceFamily</key>
+<array>
+<integer>1</integer>
+<integer>2</integer>
+</array>
+<key>UILaunchScreen</key>
+<dict/>
+<key>UISupportedInterfaceOrientations</key>
+<array>
+<string>UIInterfaceOrientationPortrait</string>
+<string>UIInterfaceOrientationLandscapeLeft</string>
+<string>UIInterfaceOrientationLandscapeRight</string>
+</array>
+<key>UIFileSharingEnabled</key>
+<true/>
+<key>LSSupportsOpeningDocumentsInPlace</key>
+<true/>
+<key>NSAppTransportSecurity</key>
+<dict>
+<key>NSAllowsArbitraryLoads</key>
+<true/>
+<key>NSAllowsLocalNetworking</key>
+<true/>
+</dict>
+<key>NSLocalNetworkUsageDescription</key>
+<string>XShare использует локальную сеть Wi-Fi для поиска устройств, чата и передачи файлов.</string>
+<key>NSBonjourServices</key>
+<array>
+<string>_xshare._tcp</string>
+</array>
+<key>NSCameraUsageDescription</key>
+<string>Камера нужна для сканирования QR-кода подключения XShare.</string>
+<key>NSPhotoLibraryUsageDescription</key>
+<string>Доступ к фото и видео нужен для их отправки через XShare.</string>
+</dict>
+</plist>

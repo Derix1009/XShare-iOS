@@ -1,0 +1,8 @@
+Package: com.derix.xshare
+Name: XShare
+Version: 1.1.0
+Architecture: iphoneos-arm
+Description: Local Wi-Fi file sharing and chat (compatible with Android/Windows XShare)
+Maintainer: Derix
+Author: Derix
+Section: Utilities
