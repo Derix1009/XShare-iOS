@@ -117,7 +117,7 @@
 }
 
 - (void)loadAssets {
-    _imageManager = [NSClassFromString(@"PHImageManager") defaultManager];
+    _imageManager = (PHImageManager *)[NSClassFromString(@"PHImageManager") defaultManager];
     PHFetchOptions *opts = [[NSClassFromString(@"PHFetchOptions") alloc] init];
     opts.sortDescriptors = @[[NSSortDescriptor sortDescriptorWithKey:@"creationDate" ascending:NO]];
     if ([opts respondsToSelector:@selector(setFetchLimit:)]) opts.fetchLimit = 300;
