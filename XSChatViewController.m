@@ -80,10 +80,16 @@
     [super viewDidLayoutSubviews];
     CGFloat w = self.view.bounds.size.width, h = self.view.bounds.size.height;
     CGFloat topY = 8.0f, botInset = 0.0f;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
     if ([self.view respondsToSelector:@selector(safeAreaInsets)]) {
         topY = MAX(8.0f, self.view.safeAreaInsets.top + 4.0f);
         botInset = self.view.safeAreaInsets.bottom;
     }
+#else
+    if ([self respondsToSelector:@selector(topLayoutGuide)]) {
+        topY = MAX(8.0f, self.topLayoutGuide.length + 4.0f);
+    }
+#endif
     if (self.navigationController && !self.navigationController.navigationBar.translucent) topY = 6.0f;
     CGFloat tabH = self.tabBarController ? self.tabBarController.tabBar.frame.size.height : 49.0f;
     CGFloat bottomSpace = MAX(tabH + botInset, _keyboardHeight);

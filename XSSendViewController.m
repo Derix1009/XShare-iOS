@@ -30,7 +30,6 @@
     [_modeControl addTarget:self action:@selector(modeChanged) forControlEvents:UIControlEventValueChanged];
     [_scroll addSubview:_modeControl];
 
-    // Send Card
     _sendCard = [[UIView alloc] init];
     _sendInfoLabel = [[UILabel alloc] init];
     _sendInfoLabel.numberOfLines = 0;
@@ -49,7 +48,6 @@
     [_sendCard addSubview:_statusLabel];
     [_scroll addSubview:_sendCard];
 
-    // Receive Card
     _receiveCard = [[UIView alloc] init];
     _recvTitleLabel = [[UILabel alloc] init];
     _recvTitleLabel.font = [UIFont boldSystemFontOfSize:16];
@@ -81,7 +79,6 @@
     [_receiveCard addSubview:_nearbyCountLabel];
     [_scroll addSubview:_receiveCard];
 
-    // Progress Card
     _progressCard = [[UIView alloc] init];
     _progTitleLabel = [[UILabel alloc] init];
     _progTitleLabel.font = [UIFont boldSystemFontOfSize:14];
@@ -127,9 +124,15 @@
     [super viewDidLayoutSubviews];
     CGFloat w = self.view.bounds.size.width;
     CGFloat topY = 16.0f;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
     if ([self.view respondsToSelector:@selector(safeAreaInsets)]) {
         topY = MAX(16.0f, self.view.safeAreaInsets.top + 12.0f);
     }
+#else
+    if ([self respondsToSelector:@selector(topLayoutGuide)]) {
+        topY = MAX(16.0f, self.topLayoutGuide.length + 12.0f);
+    }
+#endif
     if (self.navigationController && !self.navigationController.navigationBar.translucent) topY = 14.0f;
 
     CGFloat cw = w - 32.0f;
@@ -204,8 +207,6 @@
     XSShowAlert(self, @"Скопировано", @"Ссылка подключения xshare:// скопирована в буфер обмена.");
 }
 
-#pragma mark - File Picking (iOS 5-27)
-
 - (void)pickFilesTapped {
     BOOL hasDocPicker = (NSClassFromString(@"UIDocumentPickerViewController") != nil);
     Class alertCls = NSClassFromString(@"UIAlertController");
@@ -239,7 +240,9 @@
     if (!cls) return;
     UIDocumentPickerViewController *dp = [[cls alloc] initWithDocumentTypes:@[(NSString *)kUTTypeItem] inMode:UIDocumentPickerModeImport];
     dp.delegate = self;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000
     if ([dp respondsToSelector:@selector(setAllowsMultipleSelection:)]) dp.allowsMultipleSelection = YES;
+#endif
     [self presentViewController:dp animated:YES completion:nil];
 }
 
@@ -327,8 +330,6 @@
     [self refreshData];
     [self showDevicePicker];
 }
-
-#pragma mark - Device Picker & Sending
 
 - (void)showDevicePicker {
     Class alertCls = NSClassFromString(@"UIAlertController");
